@@ -1,0 +1,14 @@
+.DS_Store
+.build/
+*.app/
+*.dmg
+发布/
+预览/
+*.csv
+*.json
+.env*
+*.pem
+*.key
+.swiftpm/
+DerivedData/
+xcuserdata/
