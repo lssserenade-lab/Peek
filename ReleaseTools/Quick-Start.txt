@@ -1,0 +1,43 @@
+Peek · 一眼 1.0.0
+A floating ticker for Chinese A-shares and ETFs on macOS 14 or later
+
+Install
+Drag 一眼.app into Applications, eject the disk image and launch 一眼.
+This free build supports Apple Silicon and Intel. It is not notarized by Apple.
+Check the published SHA-256 digest and follow Apple's guidance at
+https://support.apple.com/en-us/102445. Stop if macOS reports damage or malware.
+
+First quote
+Enter a six-digit symbol, check the name and choose 开始盯盘 (Start watching).
+Supported markets include Shanghai and Shenzhen A-shares, selected ETFs and
+Beijing stocks whose symbols begin with 920. The interface is in Chinese.
+
+Controls
+• Click the menu bar icon or press Control + Option + Command + G to toggle the window.
+• Click the name to change symbols. The pin keeps the window on top.
+• Click the half-filled circle for 浮窗外观 (Appearance). Choose 完整 (Full),
+  单行 (Single line) or 迷你 (Mini). 低调模式 (Discreet mode) shows just the price.
+• Click the sliders to record purchases. Enter the date, price, remaining
+  quantity and any actual purchase fees. Confirm fee settings with your broker.
+• Right-click the menu bar icon and choose 恢复默认外观 to restore the default view.
+• Command + W hides the window. Command + Q quits Peek.
+
+Price alerts
+Open 到价提醒 (Price alerts). Set 达到上限 (Upper limit) or 达到下限 (Lower limit)
+and click 保存提醒 (Save). Each condition clears after firing once. Only the current symbol is
+monitored, even while the window is hidden. Notifications may be suppressed by
+macOS settings. A dot beside the menu bar icon indicates an unread alert.
+
+Market data and privacy
+During trading hours Peek waits about five seconds between quote cycles.
+It can miss brief moves and cannot monitor while offline, asleep or closed.
+The Shanghai and Shenzhen exchanges and Tencent receive symbol queries.
+No brokerage login is required. Peek does not place orders or sync holdings.
+The 2026 holiday calendar is built in. Other years use weekdays and quote dates.
+Returns are estimates for shares considered sellable on the quote date.
+Verify prices, fees and available shares with your broker.
+
+Backups
+Under 通用 (General) choose 导出备份 (Export) or 导入备份 (Restore).
+Backups store holdings and fees in unencrypted JSON. Keep them private.
+Restoring replaces records for matching symbols. Back up before upgrading.

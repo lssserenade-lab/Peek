@@ -1,3 +1,13 @@
+## Peek 1.0.0 · macOS
+
+Watch a Chinese A-share or ETF in a floating window. Choose a full quote, a single line or a price-only view. Track estimated net returns locally and set one-time price alerts.
+
+**Installation** — Download Peek-1.0.0-macOS.dmg from Assets, verify it against SHA256.txt and drag 一眼.app into Applications. Requires macOS 14 or later on Apple Silicon or Intel. This build is not notarized by Apple. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+
+**First launch** — The interface is in Chinese. See Quick-Start.txt inside the disk image. Enter a six-digit symbol and select 开始盯盘. Press Control + Option + Command + G to toggle the window. Polling can miss brief price moves. Only the selected symbol is monitored.
+
+---
+
 ## 一眼 1.0.0 · macOS
 
 在 Mac 菜单栏快速查看 A 股和 ETF，支持完整、单行和迷你浮窗，可设置到价提醒并在本机估算持仓净盈亏。外观设置采用单行导航，点击半黑半白的圆形图标即可打开。

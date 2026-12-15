@@ -1,18 +1,64 @@
 <div align="center">
-  <img src="docs/icon.png" width="92" alt="一眼应用图标">
-  <h1>一眼 · YiYan</h1>
+  <img src="docs/icon.png" width="92" alt="Peek · 一眼">
+  <h1>Peek · 一眼</h1>
+  <p><strong>A floating ticker for Chinese A-shares and ETFs on macOS.</strong></p>
   <p>在 Mac 桌面留一个小浮窗，随时看一眼 A 股和 ETF 的价格、持仓盈亏与到价提醒。</p>
-  <p>macOS 14+ · Apple 芯片与 Intel · SwiftUI · 免费分享版</p>
-  <p><a href="https://github.com/lssserenade-lab/YiYan/releases/latest">下载 macOS 安装包</a> · <a href="ReleaseTools/安装与使用.txt">使用说明</a> · <a href="#从源码构建">从源码构建</a></p>
+  <p>macOS 14+ · Apple Silicon &amp; Intel · SwiftUI · Free / 免费</p>
+  <p><a href="https://github.com/lssserenade-lab/YiYan/releases/latest">Download / 下载</a> · <a href="#english">English</a> · <a href="#zh">简体中文</a></p>
 </div>
 
-| 行情浮窗 | 外观设置 |
+| Floating ticker · 行情浮窗 | Appearance · 外观设置 |
 | :---: | :---: |
 | <img src="docs/quote.png" width="348" alt="完整模式下的行情、成本和盈亏区域"> | <img src="docs/appearance.png" width="342" alt="布局、背景、缩放和透明度设置"> |
 
-截图使用演示数据。只想看价格时，可以开启低调模式，把浮窗缩到一行数字。
+Demo data · 截图使用演示数据。
+<a id="english"></a>
+## English
 
-## 安装和第一次使用
+Keep one price in view while you work. Peek lives in the menu bar and shows the selected security in a floating window. Choose a full quote, a single line with your return, or just the price.
+
+**The interface is in Simplified Chinese.** The [English user guide](ReleaseTools/Quick-Start.txt) maps the controls to their Chinese labels.
+
+### Get started
+
+1. Download `Peek-1.0.0-macOS.dmg` from [Releases](https://github.com/lssserenade-lab/YiYan/releases/latest). Compare the output of `shasum -a 256 Peek-1.0.0-macOS.dmg` with `SHA256.txt`. This build is not notarized by Apple. Read [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS flags the download. Stop if it reports damage or malware.
+2. Open the disk image, drag **一眼.app** to Applications, eject the image and launch the app. Enter a six-digit code, check the name and click **开始盯盘**. Peek supports Shanghai and Shenzhen A-shares, selected ETFs and Beijing stocks with codes starting in 920.
+3. Press **Control + Option + Command + G** to toggle the window. Right-click it for settings or click the half-filled circle to adjust the layout. Click the security name to switch symbols.
+
+### Positions and alerts
+
+Enter purchases manually using the sliders button. The average cost includes fees across all holdings. Estimated net profit uses only shares considered sellable on the quote date. Peek uses bid prices when the available depth covers those shares and falls back to the last price otherwise.
+
+Under **到价提醒**, set an upper or lower price. Each threshold fires once. Alerts continue while the window is hidden but only for the selected symbol. Switching symbols pauses the previous symbol’s alerts.
+
+### Quotes and privacy
+
+Your Mac requests quotes directly from the Shanghai and Shenzhen stock exchanges. Tencent supplies fallback quotes, Shenzhen price limits and Beijing quotes. During trading hours Peek waits about five seconds after each request cycle and rejects quotes older than 15 seconds. Brief price moves, sleep and outages can cause missed alerts. The built-in holiday calendar covers 2026. Other years rely on weekdays and quote dates.
+
+No brokerage account, API key or server setup is required. Quote providers receive the symbol. Purchases, fees, preferences and alert rules stay on this Mac. Exported JSON backups are unencrypted. Peek cannot place orders. Confirm prices, fees and available shares with your broker.
+
+### Build and test
+
+On a Mac with a Swift compiler and the macOS SDK, run the following from the repository root. Build first because the tests read the app icon. The universal binary supports arm64 and x86_64.
+
+```bash
+bash build.sh
+bash ReleaseTools/test.sh
+# Optional disk image
+bash ReleaseTools/package.sh
+bash ReleaseTools/verify.sh
+```
+
+[App.swift](App.swift) manages the window and refresh cycle. [Quotes.swift](Quotes.swift) handles market data and fallback providers. [Market.swift](Market.swift) calculates fees and returns.
+
+---
+
+<a id="zh"></a>
+## 简体中文
+
+只想看价格时，可以开启低调模式，把浮窗缩到一行数字。[查看完整使用说明](ReleaseTools/安装与使用.txt)
+
+### 安装和第一次使用
 
 1. 在 [最新版本](https://github.com/lssserenade-lab/YiYan/releases/latest) 的 **Assets** 中下载 `.dmg`，打开后将「一眼」拖进「应用程序」，推出安装盘。
 2. 从「应用程序」启动，输入六位证券代码，核对名称后选择「开始盯盘」。支持沪深 A 股、部分场内 ETF 和 920 开头的北交所股票。
@@ -20,14 +66,14 @@
 
 当前分享版未经 Apple 公证。可将 `shasum -a 256` 的文件摘要与发布页的 SHA256.txt 核对。遇到系统安全提示请阅读 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。若系统提示文件损坏或有害，请停止安装。
 
-## 按你的习惯盯盘
+### 按你的习惯盯盘
 
 - **切换显示密度**　完整模式显示价格、成本和盈亏。单行模式节省空间，迷你模式只看价格。点击半黑半白的圆形按钮调整背景、大小及透明度。
 - **管理买入记录**　点击滑杆按钮，分笔录入日期、价格、数量和费用。持仓按证券代码分别保存，点击股票名称即可切换。
 - **估算卖出净盈亏**　按报价日的可卖份额计算，优先使用足够的有效买盘，否则按最新价估算。含费成本价按全部持仓计算。费率及当日可卖设置请按实际情况填写。
 - **设置到价提醒**　可分别设置上限和下限。每个条件触发一次后自动清空。浮窗隐藏时仍会检查当前代码，切换代码后原提醒暂停。
 
-## 行情和隐私
+### 行情和隐私
 
 Mac 直接请求行情，无需证券账户、API Key 或自建服务器。沪市优先查询上交所，深市优先查询深交所，腾讯行情提供备用报价、深市涨跌停价补充及北交所报价。
 
@@ -37,7 +83,7 @@ Mac 直接请求行情，无需证券账户、API Key 或自建服务器。沪�
 
 应用不会下单。行情和盈亏仅供参考，请以券商实际成交、费用和可卖数量为准。
 
-## 从源码构建
+### 从源码构建
 
 在安装了 Swift 编译器和 macOS SDK 的 Mac 上，从仓库根目录依次运行以下命令。测试脚本会读取构建生成的应用图标。
 
