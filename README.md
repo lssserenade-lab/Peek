@@ -1,19 +1,26 @@
 <div align="center">
   <img src="docs/icon.png" width="92" alt="Peek · 一眼">
   <h1>Peek · 一眼</h1>
-  <p><strong>A floating ticker for Chinese A-shares and ETFs on macOS.</strong></p>
-  <p>在 Mac 桌面留一个小浮窗，随时看一眼 A 股和 ETF 的价格、持仓盈亏与到价提醒。</p>
-  <p>macOS 14+ · Apple Silicon &amp; Intel · SwiftUI · Free / 免费</p>
-  <p><a href="https://github.com/lssserenade-lab/Peek/releases/latest">Download / 下载</a> · <a href="#english">English</a> · <a href="#zh">简体中文</a></p>
+  <p><strong>A floating ticker for Chinese A-shares and ETFs on macOS and Windows.</strong></p>
+  <p>在桌面留一个小浮窗，随时看一眼 A 股和 ETF 的价格、持仓盈亏与到价提醒。</p>
+  <p>macOS 14+ · Windows 10 / 11 x64 · Free / 免费</p>
+  <p><a href="https://github.com/lssserenade-lab/Peek/releases/tag/v1.0.0">macOS 下载 · DMG</a> · <a href="https://github.com/lssserenade-lab/Peek/releases/tag/windows-v1.0.0">Windows x64 下载 · ZIP</a> · <a href="#english">English</a> · <a href="#zh">简体中文</a></p>
 </div>
+
+| 平台 · Platform | 下载 · Download | 使用说明 · Guide |
+| --- | --- | --- |
+| macOS 14+ · Apple Silicon / Intel | [Peek 1.0.0 · DMG](https://github.com/lssserenade-lab/Peek/releases/download/v1.0.0/Peek-1.0.0-macOS.dmg) | [macOS 使用说明](ReleaseTools/安装与使用.txt) |
+| Windows 10 / 11 · x64 | [Peek 1.0.0 · ZIP](https://github.com/lssserenade-lab/Peek/releases/download/windows-v1.0.0/Peek-1.0.0-Windows-x64.zip) | [Windows 使用说明](Windows/安装与使用.txt) |
 
 | Floating ticker · 行情浮窗 | Appearance · 外观设置 |
 | :---: | :---: |
 | <img src="docs/quote.png" width="348" alt="完整模式下的行情、成本和盈亏区域"> | <img src="docs/appearance.png" width="342" alt="布局、背景、缩放和透明度设置"> |
 
-Demo data · 截图使用演示数据。
+macOS screenshots with demo data · 截图来自 macOS 版，使用演示数据。
 <a id="english"></a>
 ## English
+
+For Windows 10 / 11 x64, [download the portable ZIP](https://github.com/lssserenade-lab/Peek/releases/tag/windows-v1.0.0), extract it and run `Peek.exe`. See the [Windows guide](Windows/README.md). The Windows version uses the system tray and Ctrl + Alt + G. The instructions below cover macOS.
 
 Keep one price in view while you work. Peek lives in the menu bar and shows the selected security in a floating window. Choose a full quote, a single line with your return, or just the price.
 
@@ -21,7 +28,7 @@ Keep one price in view while you work. Peek lives in the menu bar and shows the 
 
 ### Get started
 
-1. Download `Peek-1.0.0-macOS.dmg` from [Releases](https://github.com/lssserenade-lab/Peek/releases/latest). Compare the output of `shasum -a 256 Peek-1.0.0-macOS.dmg` with `SHA256.txt`. This build is not notarized by Apple. Read [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS flags the download. Stop if it reports damage or malware.
+1. Download `Peek-1.0.0-macOS.dmg` from [Releases](https://github.com/lssserenade-lab/Peek/releases/tag/v1.0.0). Compare the output of `shasum -a 256 Peek-1.0.0-macOS.dmg` with `SHA256.txt`. This build is not notarized by Apple. Read [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS flags the download. Stop if it reports damage or malware.
 2. Open the disk image, drag **一眼.app** to Applications, eject the image and launch the app. Enter a six-digit code, check the name and click **开始盯盘**. Peek supports Shanghai and Shenzhen A-shares, selected ETFs and Beijing stocks with codes starting in 920.
 3. Press **Control + Option + Command + G** to toggle the window. Right-click it for settings or click the half-filled circle to adjust the layout. Click the security name to switch symbols.
 
@@ -56,11 +63,15 @@ bash ReleaseTools/verify.sh
 <a id="zh"></a>
 ## 简体中文
 
+**Windows 10 / 11 x64**　解压 [Windows 便携包](https://github.com/lssserenade-lab/Peek/releases/tag/windows-v1.0.0) 后双击 `Peek.exe`，按 `Ctrl + Alt + G` 显示或隐藏。可从 Mac 版「通用」导出持仓 JSON，再到 Windows 托盘菜单的「通用设置与备份」中导入。[Windows 使用与构建说明](Windows/README.md)
+
+以下说明适用于 macOS。
+
 只想看价格时，可以开启低调模式，把浮窗缩到一行数字。[查看完整使用说明](ReleaseTools/安装与使用.txt)
 
 ### 安装和第一次使用
 
-1. 在 [最新版本](https://github.com/lssserenade-lab/Peek/releases/latest) 的 **Assets** 中下载 `.dmg`，打开后将「一眼」拖进「应用程序」，推出安装盘。
+1. 在 [macOS 1.0.0 发布页](https://github.com/lssserenade-lab/Peek/releases/tag/v1.0.0) 的 **Assets** 中下载 `.dmg`，打开后将「一眼」拖进「应用程序」，推出安装盘。
 2. 从「应用程序」启动，输入六位证券代码，核对名称后选择「开始盯盘」。支持沪深 A 股、部分场内 ETF 和 920 开头的北交所股票。
 3. 单击菜单栏图标或按 **⌃⌥⌘G** 显示或隐藏浮窗。右键打开设置，按 **⌘Q** 退出。
 

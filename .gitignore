@@ -12,3 +12,9 @@
 .swiftpm/
 DerivedData/
 xcuserdata/
+
+# Windows builds
+Windows/**/bin/
+Windows/**/obj/
+Windows/.vs/
+Windows/**/*.user
