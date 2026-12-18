@@ -19,7 +19,7 @@ internal static class Program
             return;
         }
         var storage = new Storage(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Peek", "settings-beta.json"));
+            "Peek", "settings.json"));
         Preferences prefs;
         try { prefs = storage.Load(); }
         catch (Exception e)
@@ -274,12 +274,12 @@ internal sealed partial class Ticker : PanelWindow
     static bool Login()
     {
         using var key = Registry.CurrentUser.OpenSubKey(StartupKey);
-        return string.Equals(key?.GetValue("Peek.YiYan.Beta") as string, Command, StringComparison.OrdinalIgnoreCase);
+        return string.Equals(key?.GetValue("Peek.YiYan") as string, Command, StringComparison.OrdinalIgnoreCase);
     }
     static void SetLogin(bool enabled)
     {
         using var key = Registry.CurrentUser.CreateSubKey(StartupKey);
-        if (enabled) key.SetValue("Peek.YiYan.Beta", Command);
-        else key.DeleteValue("Peek.YiYan.Beta", false);
+        if (enabled) key.SetValue("Peek.YiYan", Command);
+        else key.DeleteValue("Peek.YiYan", false);
     }
 }

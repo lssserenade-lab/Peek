@@ -232,7 +232,7 @@ internal sealed partial class Ticker
         return Col(13,startup,shortcut,info,Divider(),Text("本机持仓",14,Ink,true),
             Row(10,Btn("导出备份…",() => BackupFile(true)),Btn("导入备份…",() => BackupFile(false))),
             outcome,Note("与 Mac 版共用 JSON 备份格式。备份包含买入记录和费率，未加密，请妥善保管。"),
-            Divider(),Text("一眼 · Windows 1.1.0 测试版 2",14,Ink,true),
+            Divider(),Text("一眼 · Windows 1.1.0",14,Ink,true),
             Note("持仓保存在本机。查询时向交易所、腾讯或新浪行情发送代码，报价可能延迟。美股盈亏按全部持仓估算，其他按可卖持仓估算，实际费用以交割单为准。"));
     }
 }

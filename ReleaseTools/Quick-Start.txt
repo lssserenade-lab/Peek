@@ -1,8 +1,8 @@
-Peek · 一眼 1.1.0 Beta 2
+Peek · 一眼 1.1.0
 A floating ticker for US stocks, Chinese A-shares and ETFs on macOS 14 or later
 
 Install
-Quit the original app. Drag 一眼测试版.app into Applications, eject the disk image and launch the beta. It stores preferences separately.
+Quit Peek before updating. Drag 一眼.app into Applications, eject the disk image and open Peek. Your settings and holdings carry over from 1.0.0.
 This free build supports Apple Silicon and Intel. It is not notarized by Apple.
 Check the published SHA-256 digest and follow Apple's guidance at
 https://support.apple.com/en-us/102445. Stop if macOS reports damage or malware.
@@ -31,7 +31,7 @@ Controls
 • Right-click the menu bar icon and choose 恢复默认外观 to restore the default view.
 • Command + W hides the window. Command + Q quits Peek.
 
-Price alerts
+Price alerts for Chinese securities
 Open 到价提醒 (Price alerts). Set 达到上限 (Upper limit) or 达到下限 (Lower limit)
 and click 保存提醒 (Save). Each condition clears after firing once. Only the current symbol is
 monitored, even while the window is hidden. Notifications may be suppressed by

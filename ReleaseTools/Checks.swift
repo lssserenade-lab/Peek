@@ -68,7 +68,7 @@ private final class TemporaryPreferences:UserDefaults {
         precondition(withUS[apple.storageKey] != nil && restarted.fees?.charge(1000,selling:true)==0)
         restarted.select(quote(other,11,now))
         precondition(restarted.lots.first?.shares==100 && restarted.recent.first==apple)
-        let icon=NSImage(contentsOfFile:"一眼测试版.app/Contents/Resources/Yiyan.icns")
+        let icon=NSImage(contentsOfFile:"一眼.app/Contents/Resources/Yiyan.icns")
         precondition(icon != nil && icon!.isValid)
         print("通过首次选股、旧版迁移、持仓隔离、备份往返、异常文件、提醒有效期和单次触发、应用图标读取")
     }
