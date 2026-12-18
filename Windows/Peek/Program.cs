@@ -19,7 +19,7 @@ internal static class Program
             return;
         }
         var storage = new Storage(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Peek", "settings.json"));
+            "Peek", "settings-beta.json"));
         Preferences prefs;
         try { prefs = storage.Load(); }
         catch (Exception e)
@@ -170,10 +170,10 @@ internal sealed partial class Ticker : PanelWindow
         if (page == Page.Watch || security == null) Add("通用设置与备份…", () => OpenOptions(2));
         if (page == Page.Watch)
         {
-            Add(prefs.Unread ? "● 到价提醒…" : "到价提醒…", () => OpenOptions(1));
+            if (security?.IsUS != true) Add(prefs.Unread ? "● 到价提醒…" : "到价提醒…", () => OpenOptions(1));
             Add("浮窗外观…", () => OpenOptions(0));
             Add(prefs.Previous == null ? "低调模式" : "退出低调模式", () => Change(prefs.ToggleDiscreet()));
-            Add("恢复默认外观", () => Change(prefs.ChangeLook(new())));
+            Add("恢复默认外观", () => Change(prefs.ChangeLook(new()) with { ShowMarketChange = false }));
             menu.Items.Add(new Forms.ToolStripSeparator());
             Add("切换股票代码…", Search);
             Add("管理持仓…", Holdings);
@@ -246,7 +246,9 @@ internal sealed partial class Ticker : PanelWindow
             quote = result;
             Receive(result);
         }
-        next = Next(Now, failed);
+        next = security.IsUS
+            ? Now.AddSeconds(failed ? 30 : USMarket.SessionAt(Now) == USSession.Closed ? 60 : 5)
+            : Next(Now, failed);
         if (page == Page.Watch) Draw();
         else if (page == Page.Holdings) updateValue?.Invoke();
     }
@@ -272,12 +274,12 @@ internal sealed partial class Ticker : PanelWindow
     static bool Login()
     {
         using var key = Registry.CurrentUser.OpenSubKey(StartupKey);
-        return string.Equals(key?.GetValue("Peek.YiYan") as string, Command, StringComparison.OrdinalIgnoreCase);
+        return string.Equals(key?.GetValue("Peek.YiYan.Beta") as string, Command, StringComparison.OrdinalIgnoreCase);
     }
     static void SetLogin(bool enabled)
     {
         using var key = Registry.CurrentUser.CreateSubKey(StartupKey);
-        if (enabled) key.SetValue("Peek.YiYan", Command);
-        else key.DeleteValue("Peek.YiYan", false);
+        if (enabled) key.SetValue("Peek.YiYan.Beta", Command);
+        else key.DeleteValue("Peek.YiYan.Beta", false);
     }
 }

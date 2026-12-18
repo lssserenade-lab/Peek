@@ -58,7 +58,7 @@ struct AlertRule:Codable,Equatable {
     // One notification per armed side. A new threshold must be saved to rearm it.
     mutating func check(_ q:Quote,for security:Security,now:Date)->String? {
         let age=now.timeIntervalSince(q.time)
-        guard active,q.security==security,day(q.time)==day(now),tradingDate(now),
+        guard !security.isUS,active,q.security==security,day(q.time)==day(now),tradingDate(now),
               age >= -3,age<=15,Quotes.expecting(now),Quotes.expecting(q.time) else {return nil}
         if let h=high,q.last>=h {high=nil;return "达到上限 "+show(h,security.digits)}
         if let l=low,q.last<=l {low=nil;return "达到下限 "+show(l,security.digits)}

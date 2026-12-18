@@ -21,6 +21,8 @@ struct Preferences:View {
             case 1:
                 if model.onboarding {
                     Text("先选择一只股票，再设置到价提醒。").foregroundStyle(.secondary)
+                } else if model.security.isUS {
+                    Text("美股暂不支持到价提醒。").foregroundStyle(.secondary)
                 } else {
                     AlertEditor(tools:tools,model:model).id(model.security.id)
                 }
@@ -151,8 +153,8 @@ private struct GeneralSettings:View {
             Text("备份含买入记录和费率，未加密。分享安装包时请勿附上备份。")
                 .font(.callout).foregroundStyle(.secondary)
             Divider()
-            Text("一眼 · 免费分享版 1.0.0").font(.headline)
-            Text("持仓保存在本机。查询时向交易所或腾讯行情发送代码，报价可能延迟。净盈亏按可卖持仓估算，实际费用以交割单为准。")
+            Text("一眼 · 1.1.0 测试版 2").font(.headline)
+            Text("持仓保存在本机。查询时向交易所、腾讯或新浪行情发送代码，报价可能延迟。美股盈亏按全部持仓估算，其他按可卖持仓估算，实际费用以交割单为准。")
                 .font(.callout).foregroundStyle(.secondary)
         }.fixedSize(horizontal:false,vertical:true)
         .onAppear {tools.readLogin()}

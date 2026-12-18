@@ -24,6 +24,7 @@ public record Preferences
     public bool Unread { get; init; }
     public bool Shortcut { get; init; } = true;
     public bool ShowProfit { get; init; } = true;
+    public bool ShowMarketChange { get; init; }
     public bool ShowReturn { get; init; } = true;
     public Look Look { get; init; } = new();
     public Look? Previous { get; init; }

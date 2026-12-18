@@ -7,13 +7,20 @@ namespace Peek;
 
 public record Quote(Security Security, string Name, DateTime Time, decimal Last,
                     decimal? Open, decimal? Upper, decimal? Lower, string Source,
-                    IReadOnlyList<(decimal Price, long Quantity)> Bids)
+                    IReadOnlyList<(decimal Price, long Quantity)> Bids, USPrice? US = null, decimal? PreviousClose = null)
 {
+    public int PriceDigits => Security.IsUS && Last < 1 ? 4 : Security.Digits;
+    public string PriceText => (Security.IsUS ? "$" : "") + Show(Last,PriceDigits);
+    public string TimestampText => Security.IsUS ? $"美东 {USMarket.Eastern(Time):MM-dd HH:mm:ss}" : $"{Time:MM-dd HH:mm:ss}";
+    public DateTime TradeDay => Security.TradeDay(Time);
+    public decimal? Reference => (Security.IsUS ? US?.Reference : PreviousClose) is decimal p and > 0 ? p : null;
+    public decimal? Change => Last - Reference;
+    public decimal? ChangePercent => Change * 100 / Reference;
     public bool Usable(DateTime now, Quote? previous = null) =>
-        (previous == null || previous.Security != Security || Time >= previous.Time) &&
-        (now - Time).TotalSeconds >= -3 && (!Expected(now) || (now - Time).TotalSeconds <= 15);
+        (previous == null || previous.Security != Security || Time >= previous.Time || USMarket.CanReturnToClose(this,previous,now)) &&
+        (now - Time).TotalSeconds >= -3 && (Security.IsUS || !Expected(now) || (now - Time).TotalSeconds <= 15);
 
-    public bool Live(DateTime now) => TradingDate(now) && now.Date == Time.Date &&
+    public bool Live(DateTime now) => !Security.IsUS && TradingDate(now) && now.Date == Time.Date &&
         Session(now) && Session(Time) && Usable(now);
 
     public decimal? Proceeds(long shares)
@@ -45,6 +52,12 @@ public static class Quotes
     };
     static Quotes() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
+    internal static string Decode(byte[] bytes)
+    {
+        try { return new UTF8Encoding(false, true).GetString(bytes); }
+        catch (DecoderFallbackException) { return Encoding.GetEncoding(54936).GetString(bytes); }
+    }
+
     public static Quote Parse(Security s, byte[] bytes, bool backup)
     {
         static InvalidDataException Invalid() => new("未取得有效报价，请核对代码或稍后重试。");
@@ -52,14 +65,12 @@ public static class Quotes
             DateTime.TryParseExact(text, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
                 ? time : throw Invalid();
         string source, name;
-        decimal? last, open, high = null, low = null;
+        decimal? last, open, previousClose = null, high = null, low = null;
         DateTime time;
         var depth = new List<(decimal Price, long Quantity)>();
         if (backup)
         {
-            string text;
-            try { text = new UTF8Encoding(false, true).GetString(bytes); }
-            catch (DecoderFallbackException) { text = Encoding.GetEncoding(54936).GetString(bytes); }
+            string text = Decode(bytes);
             string[] a = text.Split('~');
             if (a.Length <= 48 || !a[0].StartsWith("v_" + s.Symbol + "=", StringComparison.Ordinal) || a[2] != s.Code)
                 throw Invalid();
@@ -67,6 +78,7 @@ public static class Quotes
             name = a[1];
             time = ReadTime(a[30]);
             last = Number(a[3]);
+            previousClose = Number(a[4]);
             open = Number(a[5]);
             high = Number(a[47]);
             low = Number(a[48]);
@@ -84,6 +96,7 @@ public static class Quotes
                 name = data.GetProperty("name").GetString() ?? "";
                 time = ReadTime(data.GetProperty("marketTime").ToString(), "yyyy-MM-dd HH:mm:ss");
                 last = Number(data.GetProperty("now").ToString());
+                if (data.TryGetProperty("close",out var close)) previousClose = Number(close.ToString());
                 open = Number(data.GetProperty("open").ToString());
                 if (data.TryGetProperty("sellbuy5", out var book) && book.ValueKind == JsonValueKind.Array && book.GetArrayLength() == 10)
                     for (int i = 5; i < 10; i++)
@@ -103,6 +116,7 @@ public static class Quotes
                 name = a[1].GetString() ?? "";
                 time = ReadTime(a[2].ToString() + a[3].ToString().PadLeft(6, '0'));
                 last = Number(a[8].ToString());
+                previousClose = Number(a[4].ToString());
                 open = Number(a[5].ToString());
                 high = Number(a[13].ToString());
                 low = Number(a[14].ToString());
@@ -128,7 +142,7 @@ public static class Quotes
             bids.Add((price, quantity));
             cap = price;
         }
-        return new(s, name, time, last.Value, open > 0 ? open : null, high, low, source, bids);
+        return new(s, name, time, last.Value, open > 0 ? open : null, high, low, source, bids, PreviousClose:previousClose);
     }
 
     static async Task<Quote?> Request(Security s, string url, bool backup, CancellationToken token)
@@ -148,6 +162,7 @@ public static class Quotes
 
     public static async Task<Quote?> Fetch(Security s, Quote? previous, CancellationToken token)
     {
+        if (s.IsUS) return await USMarket.Fetch(s,previous,Client,token).ConfigureAwait(false);
         string? official = s.Exchange switch {
             "SH" => $"https://yunhq.sse.com.cn:32042/v1/sh1/snap/{s.Code}?select=code,name,date,time,prev_close,open,high,low,last,volume,amount,change,chg_rate,up_limit,down_limit,bid",
             "SZ" => "https://www.szse.cn/api/market/ssjjhq/getTimeData?marketId=1&code=" + s.Code,

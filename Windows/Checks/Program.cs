@@ -102,22 +102,72 @@ try
     string path = Path.Combine(temp.FullName,"export.json");
     // Make the round trip independent of the computer's current date.
     var saved = prefs.Merge(new() { [fund.Id] = new Settings("20240105 1.23 100 0.45") }).SetRule(fund.Id,rule);
+    saved = saved.Merge(new() { ["AAPL.US"] = new Settings("20240105 110 10") }) with { ShowMarketChange = true };
     store.Save(saved);
     var restored = store.Load();
     Check(restored.Alerts[fund.Id] == rule && restored.Holdings[fund.Id] == saved.Holdings[fund.Id],"本地持久化");
+    Check(restored.ShowMarketChange && restored.Holdings["AAPL.US"].Entries=="20240105 110 10","美股持仓和行情开关持久化");
     store.Export(path,restored);
+    Check(store.Import(path).ContainsKey("AAPL.US"),"美股备份往返");
     Check(store.Import(path)[fund.Id] == saved.Holdings[fund.Id] && !File.ReadAllText(path).Contains("alerts"), "导出只含持仓与费率");
 }
 finally { temp.Delete(true); }
 
+var apple = Security.Parse(" aapl ")!;
+Check(apple.IsUS && apple.Id == "AAPL.US" && Security.Parse(apple.Id) == apple && Security.Parse("BRK.B.US")?.Code == "BRK.B","美股代码");
+Check(Security.Parse("AAPL&x")==null && Security.Parse("AAPL,QQQ")==null && Security.Parse("US.600519")==null,"非法美股代码");
+DateTime NY(int day, int hour, int minute=0, int second=0) => new DateTime(2026,12,day,hour,minute,second).AddHours(13);
+var pre = NY(18,5,0,40);
+var regular = NY(18,10);
+var post = NY(18,17);
+Check(USMarket.SessionAt(NY(18,21))==USSession.Closed && USMarket.SessionAt(NY(20,21))==USSession.Night, "周末夜盘");
+Check(USMarket.SessionAt(NY(24,13))==USSession.Post && USMarket.SessionAt(NY(25,10))==USSession.Closed, "美股早收与休市");
+Check(USMarket.SessionAt(new(2026,7,6,21,30,0))==USSession.Regular && USMarket.SessionAt(new(2026,12,18,21,30,0))==USSession.Pre,"夏令时");
+Quote? USSample(DateTime instant, string close, string extended, string code="AAPL.OQ")
+{
+    var a = Enumerable.Repeat("",36).ToArray();
+    a[1]="Apple"; a[2]=code; a[3]="100"; a[4]="80"; a[5]="90"; a[30]="2026-12-"+close; a[35]="USD";
+    var stock = new { qt=new { usAAPL=a }, pandata=new { time="2026-12-"+extended,last="103",tag="after" } };
+    return USMarket.Parse(apple,JsonSerializer.SerializeToUtf8Bytes(new { code=0, data=new { usAAPL=stock } }),false,instant);
+}
+var before = USSample(pre,"17 16:00:01","18 05:00:38")!;
+Check(Status(before,false,pre)=="盘前" && before.Last==103 && before.ChangePercent==3 && before.PriceText=="$103.00","盘前价");
+Check(Status(before,false,pre.AddSeconds(61))=="盘前·延迟","美股延迟");
+var normal = USSample(regular,"18 10:00:00","18 05:00:38")!;
+Check(Status(normal,false,regular)=="盘中" && normal.Last==100 && normal.ChangePercent==25,"常规时段基准");
+var after = USSample(post,"18 16:00:01","18 16:59:58")!;
+Check(Status(after,false,post)=="盘后" && after.ChangePercent==3,"盘后基准");
+Check(before.PreviousClose==100 && before.Open==null && normal.PreviousClose==80 && normal.Open==90,"盘前隐藏昨日开盘价");
+Check(after.Open==90 && after.PreviousClose==80 && after.Reference==100,"盘后涨跌基准和昨收分开");
+Check(q.Change == -0.035m && q.PreviousClose == 2.019m, "沪市 ETF 涨跌额");
+var usHolding = new Settings("20261218 110 10").Parse(apple,pre);
+Check(usHolding.Cost==1100 && usHolding.Fees.Charge(1100,true)==0,"美股默认美元零费用");
+var usSale = usHolding.Evaluate(before,pre)!;
+Check(usSale.Profit == -70 && before.Change == 3 && usSale.Available == 1030 && usSale.Locked == 0, "股票涨跌和个人盈亏独立");
+Check(new Settings("20261217 110 10 1",Minimum:"2").Parse(apple,pre).Evaluate(before,pre)?.Profit == -73, "买入费与卖出费");
+Check(!new Preferences().ShowMarketChange && (new Preferences { ShowMarketChange = true }).Select(before).ShowMarketChange,"默认关闭，切换标的保留涨跌设置");
+var closed = USSample(post,"18 16:00:01","18 05:00:38")!;
+Check(Status(closed,false,post)=="收盘价" && closed.Last==100 && !closed.Usable(post,after) && closed.Usable(NY(18,20,1),after),"不以收盘冒充盘后");
+Check(USSample(NY(18,0,0,10),"17 16:00:01","17 23:59:55")?.ChangePercent==3,"跨午夜");
+Check(USSample(pre,"17 16:00:01","18 05:00:38","MSFT.OQ")==null,"拒绝错配标的");
+Check(USSample(pre,"17 16:00:01","18 05:01:00")?.US?.Session==USSession.Closed,"拒绝未来盘前价");
+var fields = new string[38];
+fields[0]="苹果"; fields[1]="100"; fields[3]="2026-12-18 18:00:33"; fields[5]="70"; fields[21]="99";
+fields[24]="Dec 18 05:00AM EST"; fields[25]="Dec 17 04:00PM EST"; fields[26]="80"; fields[37]="1797584398";
+var sina = Encoding.GetEncoding(54936).GetBytes("var hq_str_gb_aapl=\""+string.Join(',',fields)+"\";");
+var alt = USMarket.Parse(apple,sina,true,pre);
+Check(alt?.Time==NY(18,5,0,33) && alt.ChangePercent == -1 && alt.Name=="苹果" && alt.PreviousClose==100 && alt.Open==null,"新浪盘前时间与编码");
+Check(USMarket.Parse(Security.Parse("QQQ")!,sina,true,pre)==null,"新浪代码校验");
+Check(new Preferences().Select(before).Select(q).Recent.First()=="AAPL.US","美股最近查看");
+
 if (args.Contains("--online"))
 {
-    foreach (var target in new[]{ fund, bank, Security.Parse("920001")! })
+    foreach (var target in new[]{ fund, bank, Security.Parse("920001")!, apple, Security.Parse("QQQ")! })
     {
         try
         {
             var live = await Quotes.Fetch(target, null, CancellationToken.None);
-            Console.WriteLine(target.Id + " " + (live == null ? "无有效报价" : $"{live.Source} · {live.Time:yyyy-MM-dd HH:mm:ss} · {live.Bids.Count} 档买盘"));
+            Console.WriteLine(target.Id + " " + (live == null ? "无有效报价" : $"{live.Source} · {live.TimestampText} · {live.PriceText} · {Status(live,false,Now)}"));
             if (live == null) Environment.ExitCode = 1;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); Environment.ExitCode = 1; }

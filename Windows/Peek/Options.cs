@@ -115,24 +115,26 @@ internal sealed partial class Ticker
         var tiles = Columns((-1,Tile("磨砂",Surface.Glass)),(-1,Tile("浅雾",Surface.Light)),
             (-1,Tile("墨色",Surface.Dark)),(-1,Tile("无底",Surface.Clear)));
         var hint = look.Layout switch {
-            Layout.Full => "显示完整行情、成本和持仓信息",
             Layout.Mini when prefs.Previous != null => "单击现价恢复原外观，双击查看详情",
             _ => "双击查看详情，右键调节外观"
         };
-        return Col(13,layouts,look.Layout == Layout.Line
+        return Col(13,layouts,look.Layout == Layout.Full
+                ? Check("在现价右侧显示股票涨跌幅和涨跌额",prefs.ShowMarketChange,v => Set(prefs with { ShowMarketChange = v }))
+                : look.Layout == Layout.Line
                 ? Check("在现价和成本价后显示个人涨跌幅",prefs.ShowReturn,v => Set(prefs with { ShowReturn = v }))
                 : Note(hint),tiles,
             look.Surface == Surface.Clear ? Check("使用浅色文字",look.White,
                 white => Set(prefs.ChangeLook(prefs.Look with { White = white }))) : null,Divider(),
             Adjust("大小",look.Scale,55,150,(l,v) => l with { Scale = v }),
             Adjust("不透明度",look.Opacity,10,100,(l,v) => l with { Opacity = v }),
-            Pair(Btn("恢复默认",() => Set(prefs.ChangeLook(new())),plain:true),
+            Pair(Btn("恢复默认",() => Set(prefs.ChangeLook(new()) with { ShowMarketChange = false }),plain:true),
                 Btn(prefs.Previous == null ? "低调模式" : "退出低调模式",() => Set(prefs.ToggleDiscreet()))));
     }
 
     FrameworkElement AlertSettings()
     {
         if (security == null) return Note("先选择一只股票，再设置到价提醒。");
+        if (security.IsUS) return Note("美股暂不支持到价提醒。");
         var s = security;
         var high = Field("达到上限（元）");
         var low = Field("达到下限（元）");
@@ -230,7 +232,7 @@ internal sealed partial class Ticker
         return Col(13,startup,shortcut,info,Divider(),Text("本机持仓",14,Ink,true),
             Row(10,Btn("导出备份…",() => BackupFile(true)),Btn("导入备份…",() => BackupFile(false))),
             outcome,Note("与 Mac 版共用 JSON 备份格式。备份包含买入记录和费率，未加密，请妥善保管。"),
-            Divider(),Text("一眼 · Windows 版 1.0.0",14,Ink,true),
-            Note("持仓保存在本机。查询时向交易所或腾讯行情发送代码，报价可能延迟。净盈亏按可卖持仓估算，实际费用以交割单为准。"));
+            Divider(),Text("一眼 · Windows 1.1.0 测试版 2",14,Ink,true),
+            Note("持仓保存在本机。查询时向交易所、腾讯或新浪行情发送代码，报价可能延迟。美股盈亏按全部持仓估算，其他按可卖持仓估算，实际费用以交割单为准。"));
     }
 }

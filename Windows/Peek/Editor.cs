@@ -24,10 +24,10 @@ internal sealed partial class Ticker
     {
         if (modal) return;
         bool first = security == null;
-        var input = Field("六位股票或 ETF 代码", max:12);
+        var input = Field("如 600519、AAPL 或 QQQ", max:12);
         input.FontSize = 17;
         input.Height = 39;
-        var result = Box(Note("支持沪深 A 股、ETF 和北交所 920 开头的股票"),Soft,10,11);
+        var result = Box(Note("支持沪深 A 股、部分 ETF、北交所 920 股票和美股"),Soft,10,11);
         result.MinHeight = 68;
         Quote? preview = null;
         Button confirm = null!;
@@ -55,8 +55,8 @@ internal sealed partial class Ticker
             if (target == null || target == security)
             {
                 result.Child = Note(target != null ? "正在查看 " + DisplayName :
-                    input.Text.Trim() == "" ? "支持沪深 A 股、ETF 和北交所 920 开头的股票" :
-                    input.Text.Length < 6 ? "请输入完整的 6 位代码" : "请核对代码和交易所，暂不支持该格式");
+                    input.Text.Trim() == "" ? "支持沪深 A 股、部分 ETF、北交所 920 股票和美股" :
+                    input.Text.All(char.IsAsciiDigit) && input.Text.Length < 6 ? "请输入完整的 6 位代码" : "请核对代码和交易所，暂不支持该格式");
                 return;
             }
             result.Child = Note("正在查询…");
@@ -71,8 +71,8 @@ internal sealed partial class Ticker
                     if (search.IsCancellationRequested) return;
                     if (q == null) break;
                     preview = q;
-                    result.Child = Col(4,Pair(Text(q.Name,15,Ink,true),Text(Market.Show(q.Last,target.Digits),18,Ink,true)),
-                        Pair(Text(target.Id,12,Muted),Text($"{q.Source} · {q.Time:MM-dd HH:mm:ss}",11,Muted)));
+                    result.Child = Col(4,Pair(Text(q.Name,15,Ink,true),Text(q.PriceText,18,Ink,true)),
+                        Pair(Text(target.Id,12,Muted),Text((target.IsUS ? Status(q,false,Now)+" · " : "") + q.Source+" · "+q.TimestampText,11,Muted)));
                     confirm.IsEnabled = true;
                     await Task.Delay(5000, search.Token);
                 }
@@ -97,13 +97,13 @@ internal sealed partial class Ticker
             foreach (var id in prefs.Recent)
             {
                 var b = Btn(Pair(Text(prefs.Names.GetValueOrDefault(id,id)),Text(id + "  ↖",12,Muted)),
-                    () => input.Text = id[..6],plain:true);
+                    () => input.Text = Security.Parse(id)!.Code,plain:true);
                 b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 recent.Children.Add(b);
             }
         }
         var body = Col(14,Pair(title,first ? IconButton(CloseIcon,"退出一眼",Quit) : Btn("取消",Watch,plain:true)),
-            first ? Note("输入你想看的股票或 ETF 代码，再核对名称。持仓可稍后添加，仅保存在这台电脑上。") : null,
+            first ? Note("输入证券代码，再核对名称。美股按美元计价，报价可能延迟。") : null,
             Col(5,Text("证券代码",12,Muted), input), result, recent.Children.Count > 0 ? recent : null,
             Pair(Note(first ? "右键托盘图标可打开设置" : "每个代码的持仓单独保存"), confirm));
         ShowPage(Page.Search,body,310,first ? null : Watch,input);
@@ -121,7 +121,7 @@ internal sealed partial class Ticker
         var value = Text("",17,Ink,true);
         updateValue = () => {
             decimal? total = qty == 0 ? 0 : !failed && quote?.Usable(Now) == true &&
-                position.Lots.All(l => l.Date <= quote.Time.Date) ? quote.Last * qty : null;
+                position.Lots.All(l => l.Date <= quote.TradeDay) ? quote.Last * qty : null;
             value.Text = Market.Show(total);
         };
         updateValue();
@@ -129,7 +129,7 @@ internal sealed partial class Ticker
         var summary = Box(Col(12,Pair(Text(DisplayName,14,Ink,true),Note(s.Id)),Columns(
             (-1,Stat(s.Fund ? "持仓份额" : "持仓股数",Market.Show(qty,0))),
             (-1,Stat("含费成本价",Market.Show(position.Average,3))),
-            (-1.25,Col(4,Note("总市值（元）"),new Viewbox {
+            (-1.25,Col(4,Note("总市值（"+s.Currency+"）"),new Viewbox {
                 StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Child = value
             })))),Soft,14,14);
 
@@ -173,8 +173,8 @@ internal sealed partial class Ticker
         {
             if (value is not int i) return "";
             var l = lots[i];
-            var row = RecordLine(l.Date.ToString("yyyy-MM-dd"),Market.Show(l.Price,s.Digits),Market.Show(l.Quantity,0),Market.Show(l.Gross),Ink);
-            row.ToolTip = "编辑买入 · 实扣买入费 " + (l.ActualFee == null ? "自动估算" : Money(l.ActualFee));
+            var row = RecordLine(l.Date.ToString("yyyy-MM-dd"),Market.Show(l.Price,s.IsUS ? 4 : s.Digits),Market.Show(l.Quantity,0),Market.Show(l.Gross),Ink);
+            row.ToolTip = "编辑买入 · 实扣买入费 " + (l.ActualFee == null ? "自动估算" : Money(l.ActualFee,s));
             return row;
         }
         public object ConvertBack(object value, Type type, object parameter, CultureInfo culture) => throw new NotSupportedException();
@@ -194,10 +194,12 @@ internal sealed partial class Ticker
     void Purchase(int? index)
     {
         var lot = index.HasValue ? position.Lots[index.Value] : null;
-        var initial = lot?.Date ?? Now.Date;
-        while (!TradingDate(initial)) initial = initial.AddDays(-1);
+        var s = security!;
+        var today = s.TradeDay(Now);
+        var initial = lot?.Date ?? today;
+        while (!s.ValidDay(initial)) initial = initial.AddDays(-1);
         var date = new DatePicker {
-            DisplayDateEnd = Now.Date, SelectedDate = initial,
+            DisplayDateEnd = today, SelectedDate = initial,
             Language = System.Windows.Markup.XmlLanguage.GetLanguage("zh-CN"), ToolTip = "买入日期"
         };
         var price = Field("成交价",Raw(lot?.Price));
@@ -208,8 +210,8 @@ internal sealed partial class Ticker
         var total = Text("—",15,Ink,true);
         void Calculate()
         {
-            total.Text = Number(price.Text) is decimal p && p is > 0 and <= 10000 &&
-                int.TryParse(qty.Text,out int n) && n is > 0 and <= 1000000000 ? Money(Cents(p*n)) : "—";
+            total.Text = Number(price.Text) is decimal p && p > 0 && p <= s.MaxPurchasePrice &&
+                int.TryParse(qty.Text,out int n) && n is > 0 and <= 1000000000 ? Money(Cents(p*n),s) : "—";
         }
         price.TextChanged += (_, _) => Calculate();
         qty.TextChanged += (_, _) => Calculate();
@@ -233,7 +235,7 @@ internal sealed partial class Ticker
                 else
                 {
                     var input = Lot.Read(date.SelectedDate?.ToString("yyyyMMdd") ?? "",price.Text.Trim(),
-                        qty.Text.Trim(),fee.Text.Trim(),Now);
+                        qty.Text.Trim(),fee.Text.Trim(),Now,s);
                     if (index.HasValue) entries[index.Value] = input.Entry;
                     else entries.Add(input.Entry);
                 }
@@ -244,9 +246,9 @@ internal sealed partial class Ticker
         var submit = Btn("保存",() => Commit(false),true);
         submit.IsDefault = true;
         var body = Col(14,Text(lot == null ? "新增买入" : "编辑买入",17,Ink,true),
-            InputRow("买入日期",date),InputRow("成交价（元）",price),
+            InputRow(s.IsUS ? "美东交易日":"买入日期",date),InputRow("成交价（"+s.Currency+"）",price),
             InputRow((lot == null ? "买入数量" : "剩余数量") + "（" + security!.Unit + "）",qty),
-            Pair(Text("成交金额"),total),Divider(),InputRow("实扣买入费（元）",fee),Note("选填，留空时按手续费设置估算。"),
+            Pair(Text("成交金额"),total),Divider(),InputRow("实扣买入费（"+s.Currency+"）",fee),Note("选填，留空时按手续费设置估算。"),
             error,Pair(lot == null ? Text("") : Btn(Text("移除记录",13,Red),() => Commit(true),plain:true),
                 Row(10,Btn("取消",Holdings),submit)));
         ShowPage(Page.Form,body,355,Holdings,price);
@@ -254,7 +256,9 @@ internal sealed partial class Ticker
 
     void FeesForm()
     {
-        var rate = Field("每万元佣金",settings.Rate);
+        var s = security!;
+        var commission = "每万"+s.Currency+"佣金";
+        var rate = Field(commission,settings.Rate);
         var min = Field("单笔费用",settings.Minimum);
         var canSet = security!.Fund && security.Code != "588260";
         var same = Check("支持当日买卖（T+0）",settings.SameDay == true);
@@ -267,10 +271,10 @@ internal sealed partial class Ticker
         },true);
         save.IsDefault = true;
         var body = Col(14,Text(canSet ? "交易设置" : "手续费",17,Ink,true),
-            InputRow("每笔估算或最低（元）",min),InputRow("每万元佣金（选填）",rate),
-            Note("单笔费用留空按 5 元计算。未填佣金费率时，按固定金额估算。"),
+            InputRow("每笔估算或最低（"+s.Currency+"）",min),InputRow(commission+"（选填）",rate),
+            Note(s.IsUS ? "美元计价，留空按零费用估算。按全部持仓计算，不判断实际可卖数量。":"单笔费用留空按 5 元计算。未填佣金费率时，按固定金额估算。"),
             canSet ? same : null, canSet ? Note("仅在确认该 ETF 支持当日卖出时开启。") : null,
-            !security.Fund ? Note("另估算双向过户费 0.01‰ 和卖出印花税 0.5‰。") : null,
+            !s.IsUS && !security.Fund ? Note("另估算双向过户费 0.01‰ 和卖出印花税 0.5‰。") : null,
             Note("已填写的实扣买入费优先使用。卖出按一笔估算。"),error,
             Pair(Text(""),Row(10,Btn("取消",Holdings),save)));
         ShowPage(Page.Form,body,355,Holdings,min);

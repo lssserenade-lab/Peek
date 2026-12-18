@@ -2,10 +2,11 @@ import Foundation
 import CoreFoundation
 
 struct Security: Hashable, Identifiable {
-    enum Exchange: String { case sh="SH", sz="SZ", bj="BJ" }
+    enum Exchange: String { case sh="SH", sz="SZ", bj="BJ", us="US" }
     let code:String
     let exchange:Exchange
     let isFund:Bool
+    var isUS:Bool {exchange == .us}
     var digits:Int {isFund ? 3:2}
     var unit:String {isFund ? "份":"股"}
     var id:String {code+"."+exchange.rawValue}
@@ -14,6 +15,11 @@ struct Security: Hashable, Identifiable {
     static let original=Security("588260")!
     init?(_ raw:String) {
         let s=raw.trimmingCharacters(in:.whitespacesAndNewlines).uppercased()
+        let ticker=s.hasSuffix(".US") ? String(s.dropLast(3)):s
+        if ticker.range(of:#"^[A-Z]{1,5}(?:[.][A-Z])?$"#,options:.regularExpression) != nil {
+            code=ticker;exchange = .us;isFund=false
+            return
+        }
         let c=String(s.filter { $0.isASCII && $0.isNumber })
         guard c.count==6 else {return nil}
         code=c
@@ -33,7 +39,7 @@ struct Security: Hashable, Identifiable {
         switch exchange {
         case .sh: return URL(string:"https://yunhq.sse.com.cn:32042/v1/sh1/snap/\(code)?select=code,name,date,time,prev_close,open,high,low,last,volume,amount,change,chg_rate,up_limit,down_limit,bid")
         case .sz: return URL(string:"https://www.szse.cn/api/market/ssjjhq/getTimeData?marketId=1&code="+code)
-        case .bj: return nil
+        case .bj,.us: return nil
         }
     }
     var tencent:URL {URL(string:"https://qt.gtimg.cn/q="+symbol)!}
@@ -48,6 +54,7 @@ private struct Shenzhen:Decodable {
     let data:Snapshot
     struct Snapshot:Decodable {
         let code,name,marketTime,now,open:String
+        let close:String?
         let sellbuy5:[Level]?
     }
     struct Level:Decodable {let price:String;let volume:Int}
@@ -57,7 +64,14 @@ struct Quote {
     let open:Decimal?
     var upper:Decimal?,lower:Decimal?
     let bids:[(Decimal,Int)], source:String
+    var us:USPrice? = nil
+    var previousClose:Decimal? = nil
+    var tradeDay:Int {security.tradeDay(time)}
+    var reference:Decimal? {(security.isUS ? us?.reference:previousClose).flatMap{$0>0 ? $0:nil}}
+    var change:Decimal? {reference.map{last-$0}}
+    var changePercent:Decimal? {reference.map{(last-$0)*100/$0}}
     func live(_ now:Date) -> Bool {
+        guard !security.isUS else {return false}
         let age=now.timeIntervalSince(time)
         return tradingDate(now) && day(now)==day(time) && session(now) && session(time) && age >= -3 && age<=15
     }
@@ -79,7 +93,7 @@ struct Quote {
     }
     static func parse(_ data:Data,backup:Bool,security s:Security = .original) throws -> Quote {
         let invalid=Problem("未取得有效报价，请核对代码或稍后重试")
-        var name:String, time:Date, last:Decimal, open:Decimal?, hi:Decimal?, lo:Decimal?
+        var name:String, time:Date, last:Decimal, prior:Decimal?, open:Decimal?, hi:Decimal?, lo:Decimal?
         var depth:[(Decimal,Int)]=[]
         let source:String
         if backup {
@@ -89,7 +103,7 @@ struct Quote {
             guard a.count>48,a[0].hasPrefix("v_"+s.symbol+"="),a[2]==s.code,
                   let t=stamp.date(from:a[30]),stamp.string(from:t)==a[30],
                   let p=number(a[3]) else {throw invalid}
-            source="腾讯行情";time=t;last=p;name=a[1];open=number(a[5])
+            source="腾讯行情";time=t;last=p;name=a[1];prior=number(a[4]);open=number(a[5])
             hi=number(a[47]);lo=number(a[48])
             // Tencent depth is in lots. Don't use it for an immediate sale estimate.
         } else if s.exchange == .sz {
@@ -97,7 +111,7 @@ struct Quote {
             let d=r.data
             guard r.code=="0",d.code==s.code,let t=szClock.date(from:d.marketTime),
                   let p=number(d.now) else {throw invalid}
-            source="深交所";name=d.name;time=t;last=p;open=number(d.open)
+            source="深交所";name=d.name;time=t;last=p;prior=d.close.flatMap(number);open=number(d.open)
             if let book=d.sellbuy5,book.count==10 {
                 for row in book.suffix(5) {
                     guard let price=number(row.price), row.volume>0, row.volume<=Int.max/100 else {break}
@@ -113,6 +127,7 @@ struct Quote {
                   let t=stamp.date(from:String(format:"%08d%06d",d,ticks)),day(t)==d,moment(t)==ticks,
                   let p=number(String(describing:a[8])) else {throw invalid}
             time=t; last=p;name=title;source="上交所"
+            prior=number(String(describing:a[4]))
             open=number(String(describing:a[5]))
             hi=number(String(describing:a[13]));lo=number(String(describing:a[14]))
             if a.count>15,let book=a[15] as? [Any],book.count==10 {
@@ -133,7 +148,7 @@ struct Quote {
             bids.append((p,n))
         }
         return Quote(security:s,name:s.name(title),time:time,last:last,open:open.flatMap{$0>0 ? $0:nil},
-                     upper:hi,lower:lo,bids:bids,source:source)
+                     upper:hi,lower:lo,bids:bids,source:source,previousClose:prior)
     }
 }
 @MainActor enum Quotes {
@@ -150,6 +165,7 @@ struct Quote {
     }
     static func fetch(_ s:Security, previous:Quote?=nil) async throws -> Quote {
         let old=previous?.security==s ? previous:nil
+        if s.isUS {return try await USMarket.fetch(s,previous:old)}
         let earliest=old?.time ?? .distantPast
         func usable(_ q:Quote) -> Bool {
             let now=Date(), age=now.timeIntervalSince(q.time)

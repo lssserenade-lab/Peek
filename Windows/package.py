@@ -10,9 +10,9 @@ here = Path(__file__).resolve().parent
 root = here.parent
 exe = root / ".build/peek-win-x64/Peek.exe"
 assets = json.loads((here / "Peek/obj/project.assets.json").read_text(encoding="utf-8-sig"))
-release = root / "发布"
-release.mkdir(exist_ok=True)
-archive = release / "Peek-1.0.0-Windows-x64.zip"
+release = root / "发布" / "测试版"
+release.mkdir(parents=True,exist_ok=True)
+archive = release / "Peek-1.1.0-beta.2-Windows-x64.zip"
 
 
 def check_bundle(data):

@@ -40,7 +40,7 @@ struct Editor: View {
         .frame(width:390)
         .padding(20)
         .environment(\.locale,Locale(identifier:"zh_CN"))
-        .environment(\.timeZone,shanghai)
+        .environment(\.timeZone,model.security.isUS ? USSession.zone:shanghai)
     }
 
     private func statistic(_ label:String, _ value:String) -> some View {
@@ -67,7 +67,7 @@ struct Editor: View {
                 Spacer()
                 statistic("含费成本价",cost ?? "—")
                 Spacer()
-                statistic("总市值（元）",p.shares==0 ? "0.00" : value ?? "—")
+                statistic("总市值（"+model.security.currency+"）",p.shares==0 ? "0.00" : value ?? "—")
             }
         }
         .padding(15)
@@ -103,7 +103,7 @@ struct Editor: View {
                         Button {
                             page = .purchase(i)
                         } label:{
-                            columns(date,show(lot.price,model.security.digits),show(Decimal(lot.shares),0),show(lot.gross))
+                            columns(date,show(lot.price,model.security.isUS ? 4:model.security.digits),show(Decimal(lot.shares),0),show(lot.gross))
                                 .frame(height:39).contentShape(Rectangle())
                         }
                         .buttonStyle(RecordStyle())
@@ -174,9 +174,10 @@ private struct PurchaseForm:View {
         self.index=index
         self.back=back
         let lot=index.map {model.lots[$0]}
-        var recent=Date()
-        while !tradingDate(recent) {recent=recent.addingTimeInterval(-86400)}
-        _date=Stored(initialValue:lot.flatMap{ymd.date(from:String($0.date))} ?? recent)
+        let security=model.security
+        var recent=security.tradeDate(Date())
+        while !security.validDay(recent) {recent=recent.addingTimeInterval(-86400)}
+        _date=Stored(initialValue:lot.flatMap{security.dateFormat.date(from:String($0.date))} ?? recent)
         _price=Stored(initialValue:lot.map{ $0.price == Decimal(string:show($0.price,model.security.digits)) && $0.price<1000 ? show($0.price,model.security.digits) : $0.price.description } ?? "")
         _shares=Stored(initialValue:lot.map{String($0.shares)} ?? "")
         _actual=Stored(initialValue:lot?.actualFee?.description ?? "")
@@ -184,7 +185,7 @@ private struct PurchaseForm:View {
     }
 
     private var total:Decimal? {
-        guard let p=number(price),p>0,p<=10000,let qty=Int(shares),qty>0,qty<=1000000000 else {return nil}
+        guard let p=number(price),p>0,p<=model.security.maxPurchasePrice,let qty=Int(shares),qty>0,qty<=1000000000 else {return nil}
         return cents(p*Decimal(qty))
     }
 
@@ -192,12 +193,12 @@ private struct PurchaseForm:View {
         do {
             var line:String?
             if !delete {
-                guard tradingDate(date) else {throw Problem("请选择实际成交的交易日。")}
+                guard model.security.validDay(date) else {throw Problem("请选择实际成交的交易日。")}
                 guard let amount=total,amount>0 else {throw Problem("请填写有效的成交价和正整数数量。")}
                 if !actual.isEmpty {
                     guard let fee=number(actual),cents(fee)==fee else {throw Problem("手续费请精确到分。")}
                 }
-                line="\(ymd.string(from:date)) \(price) \(shares)" + (actual.isEmpty ? "" : " "+actual)
+                line="\(model.security.dateFormat.string(from:date)) \(price) \(shares)" + (actual.isEmpty ? "" : " "+actual)
             }
             try model.apply(model.settings.changing(model.lots,index:index,entry:line))
             back()
@@ -208,12 +209,12 @@ private struct PurchaseForm:View {
         VStack(alignment:.leading,spacing:16) {
             Text(index==nil ? "新增买入":"编辑买入").font(.system(size:17,weight:.semibold))
             VStack(spacing:12) {
-                FieldRow("买入日期") {
-                    DatePicker("买入日期",selection:$date,in:...Date(),displayedComponents:.date)
+                FieldRow(model.security.isUS ? "美东交易日":"买入日期") {
+                    DatePicker("买入日期",selection:$date,in:...model.security.tradeDate(Date()),displayedComponents:.date)
                         .labelsHidden().datePickerStyle(.field)
                 }
                 Divider()
-                FieldRow("成交价（元）") {
+                FieldRow("成交价（"+model.security.currency+"）") {
                     TextField("输入单价",text:$price).multilineTextAlignment(.trailing).frame(width:150)
                 }
                 FieldRow((index==nil ? "买入数量":"剩余数量")+"（"+model.security.unit+"）") {
@@ -221,11 +222,11 @@ private struct PurchaseForm:View {
                 }
                 Divider()
                 FieldRow("成交金额") {
-                    Text(total.map{"¥"+show($0)} ?? "—").font(.headline).foregroundStyle(.primary)
+                    Text(total.map{model.security.currencySign+show($0)} ?? "—").font(.headline).foregroundStyle(.primary)
                 }
             }.padding(15).background(.background,in:RoundedRectangle(cornerRadius:14))
             DisclosureGroup("实扣买入费（选填）",isExpanded:$showFee) {
-                TextField("留空自动估算，单位元",text:$actual).padding(.top,5)
+                TextField("留空自动估算，单位"+model.security.currency,text:$actual).padding(.top,5)
             }.font(.callout).foregroundStyle(.secondary)
             if !error.isEmpty { Text(error).foregroundStyle(.red).font(.callout) }
             if removing {
@@ -257,17 +258,19 @@ private struct FeeForm:View {
     var body:some View {
         VStack(alignment:.leading,spacing:16) {
             Text(model.security.isFund && model.security != .original ? "交易设置":"手续费").font(.system(size:17,weight:.semibold))
-            FieldRow("每笔\(settings.rate.isEmpty ? "估算":"最低")（元）") {
-                TextField("5.00",text:$settings.minimum).frame(width:120)
+            FieldRow("每笔\(settings.rate.isEmpty ? "估算":"最低")（\(model.security.currency)）") {
+                TextField(model.security.isUS ? "0.00":"5.00",text:$settings.minimum).frame(width:120)
             }
-            FieldRow("每万元佣金（选填）") {
+            FieldRow(model.security.isUS ? "每万美元佣金（选填）":"每万元佣金（选填）") {
                 TextField("按券商约定",text:$settings.rate).frame(width:120)
             }
             if model.security.isFund && model.security != .original {
                 Toggle("支持当日买卖（T+0）",isOn:Binding(get:{settings.sameDay ?? false},set:{settings.sameDay=$0}))
                 Text("仅在确认该 ETF 支持当日卖出时开启。").font(.callout).foregroundStyle(.secondary)
             }
-            if !model.security.isFund {
+            if model.security.isUS {
+                Text("美元计价，留空按零费用估算。按全部持仓计算，不判断实际可卖数量。").font(.callout).foregroundStyle(.secondary)
+            } else if !model.security.isFund {
                 Text("另估算双向过户费 0.01‰ 和卖出印花税 0.5‰。").font(.callout).foregroundStyle(.secondary)
             }
             Text("已填写的实扣买入费优先使用。卖出按一笔估算。")

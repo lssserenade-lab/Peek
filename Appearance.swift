@@ -97,6 +97,10 @@ struct AppearanceState:Codable,Equatable {
             state=AppearanceState(legacy:saved)
         } else {state=AppearanceState()}
     }
+    func reset() {
+        style=WatchStyle()
+        UserDefaults.standard.set(false,forKey:"showMarketChange")
+    }
     func zoom(_ direction:Int) {
         let steps=(style.scale*20).rounded()+Double(direction)
         style.scale=max(WatchStyle.sizeRange.lowerBound,min(WatchStyle.sizeRange.upperBound,steps/20))
@@ -133,6 +137,7 @@ struct WatchBackground:View {
 
 struct AppearanceSettings:View {
     @ObservedObject var appearance:Appearance
+    @AppStorage("showMarketChange") private var showMarketChange=false
     @AppStorage("showLineReturn") private var showLineReturn=true
     private var style:WatchStyle {appearance.style}
 
@@ -186,7 +191,7 @@ struct AppearanceSettings:View {
             }.padding(3).background(Color.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:10))
             Group {
                 switch style.layout {
-                case .full: Text("显示完整行情、成本和持仓信息")
+                case .full: Toggle("在现价右侧显示股票涨跌幅和涨跌额",isOn:$showMarketChange)
                 case .line: Toggle("在现价和成本价后显示个人涨跌幅",isOn:$showLineReturn)
                 case .mini: Text(appearance.isDiscreet ? "单击现价恢复原外观，双击查看详情":"双击查看详情，右键调节外观")
                 }
@@ -206,7 +211,7 @@ struct AppearanceSettings:View {
                 slider("不透明度",$appearance.style.opacity,WatchStyle.alphaRange)
             }
             HStack {
-                Button("恢复默认"){appearance.style=WatchStyle()}.buttonStyle(.plain).foregroundStyle(.secondary)
+                Button("恢复默认"){appearance.reset()}.buttonStyle(.plain).foregroundStyle(.secondary)
                 Spacer()
                 Button {appearance.toggleDiscreet()} label:{
                     Label(appearance.toggleTitle,systemImage:appearance.isDiscreet ? "arrow.uturn.backward":"moon")

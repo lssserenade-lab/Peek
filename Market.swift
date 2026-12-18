@@ -48,6 +48,16 @@ struct Problem: LocalizedError {
     init(_ text:String){self.text=text}
     var errorDescription:String?{text}
 }
+extension Security {
+    var currency:String {isUS ? "美元":"元"}
+    var currencySign:String {isUS ? "$":"¥"}
+    var maxPurchasePrice:Decimal {isUS ? 999999:10000}
+    var dateFormat:DateFormatter {isUS ? USSession.dateOnly:ymd}
+    func tradeDate(_ instant:Date)->Date {isUS ? USSession.tradeDate(instant):instant}
+    func tradeDay(_ instant:Date)->Int {Int(dateFormat.string(from:tradeDate(instant)))!}
+    func validDay(_ date:Date)->Bool {isUS ? USSession.tradingDay(date):tradingDate(date)}
+}
+
 struct Fees {
     // A missing rate means a flat estimate, never a confirmed broker rate.
     let perTenThousand:Decimal?, minimum:Decimal
@@ -90,20 +100,21 @@ struct Settings: Codable {
     func parse(now:Date,security:Security = .original) throws -> ([Lot], Fees) {
         let r=number(rate)
         guard rate.isEmpty || (r != nil && r!<=30),
-              let m=number(minimum.isEmpty ? "5":minimum), m<=1000, cents(m)==m else {
-            throw Problem("请核对每万元费率和单笔费用，金额精确到分。")
+              let m=number(minimum.isEmpty ? (security.isUS ? "0":"5"):minimum), m<=1000, cents(m)==m else {
+            throw Problem("请核对佣金费率和单笔费用，金额精确到分。")
         }
-        let fees=Fees(perTenThousand:r,minimum:m,stock:!security.isFund)
+        let fees=Fees(perTenThousand:r,minimum:m,stock:!security.isUS && !security.isFund)
         let lines=entries.split(whereSeparator:{$0.isNewline})
         guard lines.count<=5000 else {throw Problem("最多支持 5000 笔持仓。")}
+        let dates=security.dateFormat, today=security.tradeDay(now)
         var lots:[Lot]=[]
         for (i,line) in lines.enumerated() {
             let a=line.split(whereSeparator:{$0.isWhitespace || ",，".contains($0)}).map(String.init)
             if a.isEmpty {continue}
             let failure=Problem("第 \(i+1) 行请核对日期、成交价、剩余数量和买入费用。")
             let ds=a[0].replacingOccurrences(of:"-",with:"")
-            guard (3...4).contains(a.count), ds.count==8,let date=ymd.date(from:ds),ymd.string(from:date)==ds,day(date)<=day(now),tradingDate(date),
-                  let price=number(a[1]),price>0,price<=10000,let qty=Int(a[2]),qty>0,qty<=1000000000 else { throw failure }
+            guard (3...4).contains(a.count), ds.count==8,let date=dates.date(from:ds),dates.string(from:date)==ds,let key=Int(ds),key<=today,security.validDay(date),
+                  let price=number(a[1]),price>0,price<=security.maxPurchasePrice,let qty=Int(a[2]),qty>0,qty<=1000000000 else { throw failure }
             let gross=cents(price*Decimal(qty))
             var actualFee:Decimal?
             if a.count==4 {
@@ -111,7 +122,7 @@ struct Settings: Codable {
                 actualFee=actual
             }
             guard gross>0 else {throw failure}
-            lots.append(Lot(date:day(date),shares:qty,gross:gross,buyFee:actualFee ?? fees.charge(gross),price:price,actualFee:actualFee))
+            lots.append(Lot(date:key,shares:qty,gross:gross,buyFee:actualFee ?? fees.charge(gross),price:price,actualFee:actualFee))
         }
         return (lots,fees)
     }
@@ -133,7 +144,7 @@ struct Position {
     }
     func eligible(on date:Int) -> Position { Position(lots:lots.filter{$0.date<date || (sameDay && $0.date==date)}) }
     func amounts(at quote:Quote) -> (available:Decimal, locked:Decimal)? {
-        let date = day(quote.time)
+        let date = quote.tradeDay
         guard shares > 0, !lots.contains(where: { $0.date > date }) else { return nil }
         let unlocked = eligible(on:date).shares
         return (cents(quote.last * Decimal(unlocked)), cents(quote.last * Decimal(shares-unlocked)))

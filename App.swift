@@ -94,6 +94,11 @@ typealias Stored<T> = SwiftUI.State<T>
             if let result {quote=result;onQuote?(result,now)}
             failed = result==nil
             busy=false
+            if target.isUS {
+                let interval:TimeInterval = failed ? 30 : (USSession.at(now) == .closed ? 60:5)
+                next=now.addingTimeInterval(interval)
+                return
+            }
             let t=moment(now)
             next=now.addingTimeInterval(expecting ? 5 : (failed ? 30 : (t>150000 && t<150200 ? 15:300)))
             if tradingDate(now) {
@@ -106,6 +111,7 @@ typealias Stored<T> = SwiftUI.State<T>
     var status:String {
         if failed {return "连接异常"}
         guard let q=quote else {return "连接中"}
+        if security.isUS {return q.usStatus(now)}
         if expecting && now.timeIntervalSince(q.time)>15 {return "行情过期"}
         if day(q.time) != day(now) {return "历史报价"}
         if q.live(now) {return "交易中"}
@@ -159,12 +165,13 @@ struct Card:View {
     }
     @Stored private var pinned=true
     @AppStorage("showSalePnL") private var showSalePnL=true
+    @AppStorage("showMarketChange") private var showMarketChange=false
     @AppStorage("showLineReturn") private var showLineReturn=true
     @Stored private var expanded=false
     var hide:()->Void
     var pin:(Bool)->Void
     var resize:(CGSize)->Void
-    private var position:Position {Position(lots:model.lots,sameDay:model.security.isFund && model.settings.sameDay == true)}
+    private var position:Position {Position(lots:model.lots,sameDay:model.security.isUS || (model.security.isFund && model.settings.sameDay == true))}
     private var costPerShare:Decimal? {
         let all=position
         return all.shares>0 ? (all.cost ?? all.grossCost)/Decimal(all.shares):nil
@@ -189,7 +196,8 @@ struct Card:View {
             pnlToggle
             Spacer()
             if let result {
-                Text(show(result.profit,signed:true)+"  "+show(result.percent,signed:true)+"%")
+                let dollars=(result.profit>0 ? "+$":result.profit<0 ? "-$":"$")+show(abs(result.profit))
+                Text((model.security.isUS ? dollars:show(result.profit,signed:true))+"  "+show(result.percent,signed:true)+"%")
                     .font(.system(size:16,weight:.semibold))
                     .foregroundStyle(result.profit==0 ? Color.primary : result.profit>0 ? Color.red : Color(red:0.03,green:0.62,blue:0.44))
                     .lineLimit(1).minimumScaleFactor(0.65)
@@ -200,16 +208,61 @@ struct Card:View {
     private var quoteValid:Bool {model.quote != nil && !model.failed && model.status != "行情过期"}
     private func estimate(_ q:Quote) -> (result:ResultPNL,explanation:String)? {
         let all=position
-        guard let fees=model.fees,all.shares>0,!all.lots.contains(where:{$0.date>day(q.time)}) else {return nil}
-        let available=all.eligible(on:day(q.time))
+        guard let fees=model.fees,all.shares>0,!all.lots.contains(where:{$0.date>q.tradeDay}) else {return nil}
+        let available=all.eligible(on:q.tradeDay)
         let fromBook=q.live(model.now) && available.shares>0 ? q.proceeds(available.shares):nil
         let gross=fromBook ?? q.last*Decimal(available.shares)
         guard let sale=available.sale(gross:gross,fees:fees) else {return nil}
+        if q.security.isUS {return (sale,"按全部持仓和所示美元报价估算，费用以本机设置为准")}
         return (sale, fromBook == nil ? "可卖部分按最新价估算，已计入买卖费用":"可卖部分按买盘估算，已计入买卖费用")
+    }
+    private var quoteHeader:some View {
+        let q=model.quote
+        let digits=q?.priceDigits ?? model.security.digits
+        let change=q?.change ?? 0
+        let color:Color = !quoteValid || change==0 ? .primary : change>0 ? .red:Color(red:0.03,green:0.62,blue:0.44)
+        let costTitle=position.cost == nil ? "买入均价":"含费成本"
+        let basis=q?.us?.session == .post ? "相对当日常规收盘价":"相对昨收"
+        return VStack(spacing:1) {
+            HStack(spacing:8) {
+                Text(q?.priceText ?? "—").font(.system(size:model.security.isUS ? 38:43,weight:.semibold))
+                    .minimumScaleFactor(0.5).foregroundStyle(quoteValid ? Color.primary:Color.secondary)
+                Spacer(minLength:0)
+                if showMarketChange {
+                    Text(q?.changePercent.map{show($0,signed:true)+"%"} ?? "—")
+                        .font(.system(size:20,weight:.semibold)).foregroundStyle(color)
+                        .layoutPriority(1).help("股票涨跌幅，"+basis)
+                } else {
+                    metric(costTitle,costPerShare,digits:3).layoutPriority(1)
+                }
+            }
+            if showMarketChange {
+                HStack(alignment:.firstTextBaseline,spacing:8) {
+                    Text("成本").font(.callout).foregroundStyle(.secondary)
+                        .help(costTitle).accessibilityLabel(costTitle)
+                    Text(costPerShare.map{show($0,3)} ?? "—")
+                    Spacer(minLength:0)
+                    Text(q?.change.map{show($0,digits,signed:true)} ?? "—")
+                        .foregroundStyle(color).help("股票涨跌额，"+basis)
+                }.font(.system(size:14,weight:.medium))
+            }
+        }.lineLimit(1).minimumScaleFactor(0.65)
+    }
+    private var marketMetrics:some View {
+        let q=model.quote
+        return HStack {
+            if model.security.isUS {
+                metric("昨收",q?.previousClose,digits:q?.priceDigits)
+                Spacer()
+                metric("今开",q?.open,digits:q?.priceDigits)
+            } else {
+                metric("跌停价",q?.lower);Spacer();metric("今开",q?.open);Spacer();metric("涨停价",q?.upper)
+            }
+        }
     }
     private var compact:some View {
         let line=style.layout == .line
-        let price=quoteValid ? model.quote.map{show($0.last,model.security.digits)} ?? "—":"—"
+        let price=quoteValid ? model.quote?.priceText ?? "—":"—"
         let showReturn=line && showLineReturn
         let percent=showReturn && quoteValid ? model.quote.flatMap{estimate($0)?.result.percent}:nil
         return HStack(spacing:0) {
@@ -229,9 +282,10 @@ struct Card:View {
                     .padding(.leading,12)
                     .accessibilityLabel("个人涨跌幅，按卖出净盈亏估算 "+value)
             }
+            if model.security.isUS {Text(model.status).font(.caption).foregroundStyle(.secondary).padding(.leading,6)}
             if !quoteValid && (model.failed || model.quote != nil) {
                 Image(systemName:"exclamationmark.triangle").font(.caption).padding(.leading,8).accessibilityLabel(model.status)
-            } else if quoteValid && model.status != "交易中" {
+            } else if !model.security.isUS && quoteValid && model.status != "交易中" {
                 Image(systemName:"clock").font(.caption).foregroundStyle(.secondary).padding(.leading,8).accessibilityLabel(model.status)
             }
         }
@@ -242,14 +296,14 @@ struct Card:View {
     func amount(_ label:String, _ value:Decimal?, trailing:Bool=false) -> some View {
         VStack(alignment:trailing ? .trailing : .leading,spacing:4) {
             Text(label).font(.callout).foregroundStyle(.secondary)
-            Text(value.map { "¥" + show($0) } ?? "—")
+            Text(value.map { model.security.currencySign + show($0) } ?? "—")
                 .font(.system(size:16,weight:.semibold))
                 .lineLimit(1).minimumScaleFactor(0.65)
         }
     }
     var amountDisclosure:some View {
         let values = model.failed || model.status=="行情过期" ? nil : model.quote.flatMap { position.amounts(at:$0) }
-        let action = expanded ? "收起持仓金额" : "展开当前市值和已锁定部分"
+        let action = expanded ? "收起持仓金额" : (model.security.isUS ? "展开持仓市值":"展开当前市值和已锁定部分")
         return VStack(spacing:6) {
             Button { expanded.toggle() } label:{
                 Image(systemName:expanded ? "chevron.up":"chevron.down")
@@ -264,10 +318,14 @@ struct Card:View {
             if expanded {
                 HStack {
                     amount("当前市值",values?.available)
-                        .help("仅计可卖份额的市值，不含已锁定部分，未扣卖出费用")
+                        .help(model.security.isUS ? "按全部持仓和所示美元报价计算":"仅计可卖份额的市值，不含已锁定部分，未扣卖出费用")
                     Spacer()
-                    amount("已锁定",values?.locked,trailing:true)
-                        .help("按报价日计算的 T+1 锁定份额市值，未扣卖出费用")
+                    if model.security.isUS {
+                        amount("持仓成本",position.cost,trailing:true)
+                    } else {
+                        amount("已锁定",values?.locked,trailing:true)
+                            .help("按报价日计算的 T+1 锁定份额市值，未扣卖出费用")
+                    }
                 }
             }
         }
@@ -299,15 +357,11 @@ struct Card:View {
                         Button{navigation.editing=true}label:{Image(systemName:"slider.horizontal.3")}.help("管理持仓")
                         Button(action:hide){Image(systemName:"xmark")}.help("隐藏到菜单栏（⌘W）").accessibilityLabel("隐藏到菜单栏")
                     }.buttonStyle(.plain)
-                    HStack {
-                        Text(model.quote.map{show($0.last,model.security.digits)} ?? "—").font(.system(size:43,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.55).foregroundStyle(model.failed || model.status=="行情过期" ? Color.secondary:Color.primary)
-                        Spacer()
-                        metric(position.cost == nil ? "买入均价":"含费成本",costPerShare,digits:3)
-                    }
+                    quoteHeader
                     if !model.message.isEmpty {Text(model.message).foregroundStyle(.orange)}
                     if position.shares==0 {
                         Button("添加买入记录"){navigation.editing=true}.frame(maxWidth:.infinity).controlSize(.large)
-                    } else if let q=model.quote, model.lots.contains(where:{$0.date>day(q.time)}) {
+                    } else if let q=model.quote, model.lots.contains(where:{$0.date>q.tradeDay}) {
                         Text("报价早于买入日，等待新行情")
                     } else if showSalePnL {
                         if quoteValid, let q=model.quote, let sale=estimate(q) {pnl(sale.result,explanation:sale.explanation)}
@@ -321,11 +375,11 @@ struct Card:View {
                     } else {
                         Divider()
                     }
-                    HStack {metric("跌停价",model.quote?.lower);Spacer();metric("今开",model.quote?.open);Spacer();metric("涨停价",model.quote?.upper)}
+                    marketMetrics
                     HStack {
                         Circle().fill(model.failed || model.status=="行情过期" ? Color.orange : model.status=="交易中" ? Color.green : Color.secondary).frame(width:7,height:7)
                         Text(model.status)
-                        if let q=model.quote {Text(q.source+" · "+clock.string(from:q.time))}
+                        if let q=model.quote {Text(q.source+" · "+q.timestampText)}
                         Spacer()
                         Button{model.refresh()}label:{Image(systemName:"arrow.clockwise")}.buttonStyle(.plain).disabled(model.busy).help("刷新行情")
                     }.font(.caption).foregroundStyle(.secondary)
@@ -513,7 +567,7 @@ final class FloatingPanel:NSPanel {
     }
     @objc private func resetAppearance(){
         navigation.inspecting=false
-        appearance.style=WatchStyle()
+        appearance.reset()
         showPanel()
     }
     @objc private func discreet(){
@@ -559,7 +613,7 @@ final class FloatingPanel:NSPanel {
                 add("通用设置与备份…",#selector(general))
             }
             if !model.onboarding && !navigation.editing && !navigation.searching {
-                add("到价提醒…",#selector(editAlert))
+                if !model.security.isUS {add("到价提醒…",#selector(editAlert))}
                 add("浮窗外观…",#selector(configure),",")
                 add(appearance.toggleTitle,#selector(discreet))
                 add("恢复默认外观",#selector(resetAppearance))

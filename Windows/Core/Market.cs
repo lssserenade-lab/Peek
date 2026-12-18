@@ -7,12 +7,20 @@ public sealed record Security(string Code, string Exchange, bool Fund)
 {
     public string Id => Code + "." + Exchange;
     public string Symbol => Exchange.ToLowerInvariant() + Code;
+    public bool IsUS => Exchange == "US";
     public int Digits => Fund ? 3 : 2;
+    public string Currency => IsUS ? "美元" : "元";
+    public string CurrencySign => IsUS ? "$" : "¥";
+    public decimal MaxPurchasePrice => IsUS ? 999999m : 10000m;
+    public DateTime TradeDay(DateTime time) => IsUS ? USMarket.TradeDate(USMarket.Eastern(time)) : time.Date;
+    public bool ValidDay(DateTime day) => IsUS ? USMarket.TradingDay(day) : Market.TradingDate(day);
     public string Unit => Fund ? "份" : "股";
 
     public static Security? Parse(string? raw)
     {
         string input = raw?.Trim().ToUpperInvariant() ?? "";
+        string ticker = input.EndsWith(".US",StringComparison.Ordinal) ? input[..^3] : input;
+        if (Regex.IsMatch(ticker, @"\A[A-Z]{1,5}(?:[.][A-Z])?\z")) return new(ticker,"US",false);
         string code = new(input.Where(char.IsAsciiDigit).ToArray());
         if (code.Length != 6) return null;
         var (market, fund) = code[..3] switch
@@ -59,6 +67,7 @@ public static class Market
     {
         if (failed) return "连接异常";
         if (q == null) return "连接中";
+        if (q.US != null) return USMarket.Status(q,now);
         if (Expected(now) && !q.Usable(now)) return "行情过期";
         if (q.Time.Date != now.Date) return "历史报价";
         if (q.Live(now)) return "交易中";
@@ -97,12 +106,12 @@ public record Lot(DateTime Date, decimal Price, long Quantity, decimal? ActualFe
     public string Entry => FormattableString.Invariant($"{Date:yyyyMMdd} {Market.Raw(Price)} {Quantity}") +
         (ActualFee.HasValue ? " " + Market.Raw(ActualFee) : "");
 
-    public static Lot Read(string date, string price, string quantity, string? fee, DateTime now)
+    public static Lot Read(string date, string price, string quantity, string? fee, DateTime now, Security security)
     {
         if (!DateTime.TryParseExact(date, new[] {"yyyyMMdd","yyyy-MM-dd"}, CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var day) || day > now.Date || !Market.TradingDate(day))
+                DateTimeStyles.None, out var day) || day > security.TradeDay(now) || !security.ValidDay(day))
             throw new InvalidDataException("请选择实际成交的交易日。");
-        if (Market.Number(price) is not decimal p || p is <= 0 or > 10000 ||
+        if (Market.Number(price) is not decimal p || p <= 0 || p > security.MaxPurchasePrice ||
             !long.TryParse(quantity, NumberStyles.None, CultureInfo.InvariantCulture, out var qty) ||
             qty is <= 0 or > 1000000000 || Market.Cents(p * qty) <= 0)
             throw new InvalidDataException("请核对成交价和正整数数量。");
@@ -119,9 +128,9 @@ public record Settings(string Entries = "", string Rate = "", string Minimum = "
     public Position Parse(Security security, DateTime now)
     {
         decimal? rate = Market.Number(Rate == "" ? "0" : Rate);
-        decimal? min = Market.Number(Minimum == "" ? "5" : Minimum);
+        decimal? min = Market.Number(Minimum == "" ? (security.IsUS ? "0" : "5") : Minimum);
         if (Entries == null || rate is null or > 30 || min is null or > 1000 || Market.Cents(min.Value) != min)
-            throw new InvalidDataException("请核对每万元佣金（0–30）与单笔费用（0–1000 元，精确到分）。");
+            throw new InvalidDataException("请核对万分比佣金（0–30）与单笔费用（0–1000，精确到分）。");
         var lots = new List<Lot>();
         using var lines = new StringReader(Entries);
         while (lines.ReadLine() is string line)
@@ -130,9 +139,9 @@ public record Settings(string Entries = "", string Rate = "", string Minimum = "
             if (lots.Count >= 5000) throw new InvalidDataException("每个代码最多支持 5000 笔持仓。");
             string[] parts = Regex.Split(line.Trim(), @"[\s,，]+");
             if (parts.Length is < 3 or > 4) throw new InvalidDataException("买入记录格式有误。");
-            lots.Add(Lot.Read(parts[0], parts[1], parts[2], parts.ElementAtOrDefault(3), now));
+            lots.Add(Lot.Read(parts[0], parts[1], parts[2], parts.ElementAtOrDefault(3), now, security));
         }
-        return new(lots, new(rate.Value, min.Value, !security.Fund), security.Fund && SameDay == true);
+        return new(lots, new(rate.Value, min.Value, !security.IsUS && !security.Fund), security.IsUS || security.Fund && SameDay == true);
     }
 }
 
@@ -146,8 +155,10 @@ public record Position(IReadOnlyList<Lot> Lots, Fees Fees, bool SameDay)
 
     public Estimate? Evaluate(Quote? q, DateTime now)
     {
-        if (q == null || Lots.Count == 0 || Lots.Any(l => l.Date > q.Time.Date)) return null;
-        var sellable = Lots.Where(l => SameDay || l.Date < q.Time.Date).ToArray();
+        if (q == null || Lots.Count == 0) return null;
+        var day = q.TradeDay;
+        if (Lots.Any(l => l.Date > day)) return null;
+        var sellable = Lots.Where(l => SameDay || l.Date < day).ToArray();
         long qty = sellable.Sum(l => l.Quantity);
         decimal available = Market.Cents(q.Last * qty), locked = Market.Cents(q.Last * (Shares - qty));
         decimal? book = q.Live(now) ? q.Proceeds(qty) : null;
@@ -179,7 +190,7 @@ public record Rule(decimal? High = null, decimal? Low = null)
 
     public (Rule Remaining, string? Hit) Check(Security current, Quote q, DateTime now)
     {
-        if (q.Security == current && q.Time.Date == now.Date && q.Usable(now) &&
+        if (!current.IsUS && q.Security == current && q.Time.Date == now.Date && q.Usable(now) &&
             Market.Expected(now) && Market.Expected(q.Time))
         {
             if (q.Last >= High) return (this with { High = null }, "达到上限 " + Market.Show(High, current.Digits));

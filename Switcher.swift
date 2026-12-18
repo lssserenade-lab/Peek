@@ -13,7 +13,7 @@ struct Switcher:View {
     private var target:Security? {Security(input)}
     private var result:Quote? {
         guard let q=preview,q.security==target, (model.onboarding || q.security != model.security),
-              !model.expecting || Date().timeIntervalSince(q.time)<=15 else {return nil}
+              q.security.isUS || !Quotes.expecting(Date()) || Date().timeIntervalSince(q.time)<=15 else {return nil}
         return q
     }
     private func lookup(_ key:Search) async {
@@ -36,9 +36,9 @@ struct Switcher:View {
     }
     @ViewBuilder private var response:some View {
         if input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
-            Text("支持沪深 A 股、ETF 和北交所 920 开头的股票").foregroundStyle(.secondary)
+            Text("支持沪深 A 股、部分 ETF、北交所 920 股票和美股").foregroundStyle(.secondary)
         } else if target==nil {
-            Text(input.count<6 ? "请输入完整的 6 位代码":"请核对代码和交易所，暂不支持该格式").foregroundStyle(.secondary)
+            Text(input.allSatisfy({$0.isNumber}) && input.count<6 ? "请输入完整的 6 位代码":"请核对代码和交易所，暂不支持该格式").foregroundStyle(.secondary)
         } else if !model.onboarding && target==model.security {
             Text("正在查看 "+model.name).foregroundStyle(.secondary)
         } else if let q=result {
@@ -46,12 +46,12 @@ struct Switcher:View {
                 HStack {
                     Text(q.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer()
-                    Text(show(q.last,q.security.digits)).font(.system(size:19,weight:.semibold))
+                    Text(q.priceText).font(.system(size:19,weight:.semibold))
                 }
                 HStack {
                     Text(q.security.id)
                     Spacer()
-                    Text(q.source+" · "+clock.string(from:q.time))
+                    Text((q.security.isUS ? q.usStatus(Date())+" · ":"")+q.source+" · "+q.timestampText)
                 }.font(.caption).foregroundStyle(.secondary)
             }
         } else if !failure.isEmpty {
@@ -80,11 +80,11 @@ struct Switcher:View {
                 }
             }
             if model.onboarding {
-                Text("输入你想看的股票或 ETF 代码，再核对名称。持仓可稍后添加，仅保存在这台 Mac 上。")
+                Text("输入证券代码，再核对名称。美股按美元计价，报价可能延迟。")
                     .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
 
             }
-            TextField("6 位代码，如 600519",text:$input)
+            TextField("如 600519、AAPL 或 QQQ",text:$input)
                 .textFieldStyle(.roundedBorder).controlSize(.large).focused($focused)
                 .accessibilityLabel("股票代码")
             response.font(.callout).frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
@@ -105,7 +105,7 @@ struct Switcher:View {
                 }
             }
             HStack {
-                Text(model.onboarding ? "右键菜单栏图标可打开设置":"每个代码的持仓单独保存").font(.callout).foregroundStyle(.secondary)
+                Text(target?.isUS == true ? "美股持仓以美元计价":"右键菜单栏图标可打开设置").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button(model.onboarding ? "开始盯盘":"切换"){
                     guard let q=result else {return}

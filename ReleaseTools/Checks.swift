@@ -59,7 +59,16 @@ private final class TemporaryPreferences:UserDefaults {
         let newUser=Feed(defaults:TemporaryPreferences(),automatic:false)
         newUser.select(q)
         precondition(!newUser.onboarding && newUser.security==s && newUser.lots.isEmpty)
-        let icon=NSImage(contentsOfFile:"一眼.app/Contents/Resources/Yiyan.icns")
+        let apple=Security("AAPL")!
+        migrated.select(quote(apple,100,now))
+        let restarted=Feed(defaults:clean,automatic:false)
+        precondition(restarted.security==apple && restarted.lots.isEmpty && restarted.recent.first==other)
+        try restarted.apply(Settings(entries:"20261210 110 10"))
+        let withUS=try LocalBackup.read(from:clean).validated(now:now)
+        precondition(withUS[apple.storageKey] != nil && restarted.fees?.charge(1000,selling:true)==0)
+        restarted.select(quote(other,11,now))
+        precondition(restarted.lots.first?.shares==100 && restarted.recent.first==apple)
+        let icon=NSImage(contentsOfFile:"一眼测试版.app/Contents/Resources/Yiyan.icns")
         precondition(icon != nil && icon!.isValid)
         print("通过首次选股、旧版迁移、持仓隔离、备份往返、异常文件、提醒有效期和单次触发、应用图标读取")
     }
