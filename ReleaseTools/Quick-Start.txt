@@ -1,11 +1,18 @@
-Peek · 一眼 1.1.0
+Peek · 一眼 1.2.0
 A floating ticker for US stocks, Chinese A-shares and ETFs on macOS 14 or later
 
 Install
-Quit Peek before updating. Drag 一眼.app into Applications, eject the disk image and open Peek. Your settings and holdings carry over from 1.0.0.
+Quit Peek before updating. Drag 一眼.app into Applications, eject the disk image and open Peek. Your settings and holdings carry over from previous versions.
 This free build supports Apple Silicon and Intel. It is not notarized by Apple.
 Check the published SHA-256 digest and follow Apple's guidance at
 https://support.apple.com/en-us/102445. Stop if macOS reports damage or malware.
+
+Updates
+Users of 1.0.0 and 1.1.0 need to install 1.2.0 manually. Peek checks GitHub
+daily for new releases. In 通用 (General), use 检查更新 (Check for updates)
+or turn automatic checks off. Save your edits before choosing 立即更新并重启
+(Update and restart). Peek verifies the signed update information and download
+before installing. Your settings and positions remain on this computer.
 
 First quote
 Enter a US symbol or a six-digit Chinese code, check the name and choose 开始盯盘 (Start watching).

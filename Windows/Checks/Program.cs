@@ -160,6 +160,79 @@ Check(alt?.Time==NY(18,5,0,33) && alt.ChangePercent == -1 && alt.Name=="苹果" 
 Check(USMarket.Parse(Security.Parse("QQQ")!,sina,true,pre)==null,"新浪代码校验");
 Check(new Preferences().Select(before).Select(q).Recent.First()=="AAPL.US","美股最近查看");
 
+
+byte[] Release(string tag, bool preview = false, bool draft = false) =>
+    JsonSerializer.SerializeToUtf8Bytes(new { tag_name = tag, prerelease = preview, draft });
+Check(PeekUpdate.Newer(Release("v1.10.0"),"1.2.0") == "1.10.0","版本按数字排序");
+Check(PeekUpdate.Newer(Release("v1.2.0"),"1.2.0") == null &&
+      PeekUpdate.Newer(Release("v1.1.9"),"1.2.0") == null,"不重复更新或降级");
+Check(PeekUpdate.Newer(Release("v2.0.0",true),"1.2.0") == null &&
+      PeekUpdate.Newer(Release("v2.0.0",false,true),"1.2.0") == null,"忽略预发布与草稿");
+foreach (var invalid in new[]{"1.2","1.2.3.4","1.2.03","1.2.3/other","1.2.3-beta","1.2.-3"})
+    Reject(() => PeekUpdate.ParseVersion(invalid),"拒绝无效版本");
+Check(JsonSerializer.Deserialize<Preferences>("{}")!.AutoCheckUpdates,"旧版默认检查更新");
+Reject(() => PeekUpdate.Verify("{}"u8.ToArray(),"1.1.0"),"拒绝未签名清单");
+if (args.Contains("--update-package"))
+{
+    var version = File.ReadAllText("ReleaseTools/version.txt").Trim();
+    string folder = Path.Combine("发布",version);
+    byte[] signed = File.ReadAllBytes(Path.Combine(folder,"Peek-Update.json"));
+    var verified = PeekUpdate.Verify(signed,"1.1.0",version);
+    Reject(() => PeekUpdate.Verify(signed,version),"同版本不可安装");
+    Reject(() => PeekUpdate.Verify(signed,"1.1.0","9.0.0"),"版本绑定");
+    var envelope = JsonSerializer.Deserialize<Dictionary<string,byte[]>>(signed)!;
+    envelope["payload"][1] ^= 1;
+    Reject(() => PeekUpdate.Verify(JsonSerializer.SerializeToUtf8Bytes(envelope),"1.1.0"),"拦截清单修改");
+    var scratch = Directory.CreateTempSubdirectory("peek-update-test-");
+    try
+    {
+        var content = File.ReadAllBytes(Path.Combine(folder,$"Peek-{version}-Windows-x64.zip"));
+        var path = Path.Combine(scratch.FullName,"Peek.exe");
+        verified.Extract(content,path);
+        // The macOS implementation of FileVersionInfo does not read native PE resources.
+        // Follow the RT_VERSION entry in the Windows executable's resource directory.
+        using (var pe = new System.Reflection.PortableExecutable.PEReader(File.OpenRead(path)))
+        {
+            var resources = pe.GetSectionData(pe.PEHeaders.PEHeader!.ResourceTableDirectory.RelativeVirtualAddress);
+            int Entry(int offset, int? key)
+            {
+                var r = resources.GetReader();
+                r.Offset = offset + 12;
+                int n = r.ReadUInt16() + r.ReadUInt16();
+                for (int i=0;i<n;i++)
+                {
+                    int id = r.ReadInt32(), value = r.ReadInt32();
+                    if (key == null || key == id) return value & int.MaxValue;
+                }
+                throw new InvalidDataException("缺少 Windows 版本信息");
+            }
+            var data = resources.GetReader();
+            data.Offset = Entry(Entry(Entry(0,16),1),null);
+            var info = pe.GetSectionData(data.ReadInt32()).GetReader();
+            info.Offset = 40;
+            Check(info.ReadUInt32() == 0xFEEF04BD,"Windows 版本资源");
+            info.ReadUInt32();
+            uint high = info.ReadUInt32(), low = info.ReadUInt32();
+            Check($"{high >> 16}.{high & 65535}.{low >> 16}" == version,"Windows 版本与签名一致");
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+            Check($"{info.FileMajorPart}.{info.FileMinorPart}.{info.FileBuildPart}" == version,"Windows 系统版本信息");
+        }
+        content[32] ^= 1;
+        Reject(() => verified.Extract(content,path+"bad"),"拦截安装包修改");
+        File.AppendAllText(path,"x");
+        Reject(() => verified.CheckExe(path),"拦截程序修改");
+    }
+    finally { scratch.Delete(true); }
+    Console.WriteLine("通过已签名清单和 Windows 成品验证");
+}
+if (args.Contains("--update-online"))
+    Console.WriteLine("GitHub 最新正式版查询成功，是否有更新：" +
+        (await PeekUpdate.Check(File.ReadAllText("ReleaseTools/version.txt").Trim(), CancellationToken.None) != null));
+
+
 if (args.Contains("--online"))
 {
     foreach (var target in new[]{ fund, bank, Security.Parse("920001")!, apple, Security.Parse("QQQ")! })
@@ -173,7 +246,7 @@ if (args.Contains("--online"))
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); Environment.ExitCode = 1; }
     }
 }
-foreach (string sample in args.Where(arg => arg != "--online"))
+foreach (string sample in args.Where(arg => arg is not ("--online" or "--update-package" or "--update-online")))
 {
     var data = File.ReadAllBytes(sample);
     var target = Path.GetFileName(sample) == "qqsz.dat" ? bank : fund;

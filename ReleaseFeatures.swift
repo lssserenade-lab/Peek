@@ -67,6 +67,7 @@ struct AlertRule:Codable,Equatable {
 }
 
 @MainActor final class Utilities:NSObject,ObservableObject,UNUserNotificationCenterDelegate {
+    let updates=UpdateController()
     let shortcut=VisibilityShortcut()
     @Published var shortcutOn=false
     @Published var login=false

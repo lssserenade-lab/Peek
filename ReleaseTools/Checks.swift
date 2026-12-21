@@ -12,6 +12,7 @@ private final class TemporaryPreferences:UserDefaults {
 
 @main struct ReleaseChecks {
     @MainActor static func main() throws {
+        try checkUpdates()
         let s=Security.original
         let other=Security("000001")!
         let now=stamp.date(from:"20261214103000")!

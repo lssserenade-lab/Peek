@@ -8,8 +8,9 @@ namespace Peek;
 internal static class Program
 {
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
+        if (InstallUpdate.Handle(args)) return;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("zh-CN");
         CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture;
         using var single = new Mutex(true, @"Local\Peek.YiYan.Windows", out bool first);
@@ -86,6 +87,8 @@ internal sealed partial class Ticker : PanelWindow
             HideAll();
         };
         Closed += (_, _) => {
+            quitting = true;
+            updateLifetime.Cancel();
             timer.Stop();
             request?.Cancel();
             lookup?.Cancel();
@@ -101,7 +104,7 @@ internal sealed partial class Ticker : PanelWindow
             if (page == Page.Watch) { e.Handled = true; OpenOptions(0); }
         };
         timer.Tick += (_, _) => Tick();
-        Loaded += (_, _) => { timer.Start(); Tick(); };
+        Loaded += (_, _) => { StartUpdates(); timer.Start(); Tick(); };
         if (security == null) Search();
         else { Restore(); Draw(); }
     }
@@ -157,8 +160,10 @@ internal sealed partial class Ticker : PanelWindow
 
     void UpdateTray()
     {
-        tray.Icon = prefs.Unread ? badge : icon;
-        tray.Text = prefs.Unread ? "一眼 · 有到价提醒，右键查看" : "一眼 · 单击显示或隐藏，右键打开菜单";
+        tray.Icon = prefs.Unread || available != null ? badge : icon;
+        tray.Text = available != null
+            ? (prefs.Unread ? "一眼 · 有到价提醒和新版本，右键查看" : "一眼 · 有新版本，右键查看")
+            : prefs.Unread ? "一眼 · 有到价提醒，右键查看" : "一眼 · 单击显示或隐藏，右键打开菜单";
     }
 
     void BuildMenu()
@@ -179,6 +184,8 @@ internal sealed partial class Ticker : PanelWindow
             Add("管理持仓…", Holdings);
             menu.Items.Add(new Forms.ToolStripSeparator());
         }
+        if (page == Page.Watch || security == null)
+            Add(available == null ? "检查更新…" : "● 新版本 " + available.Version + "…", ShowUpdate);
         Add("退出一眼", Quit);
     }
 
@@ -221,6 +228,7 @@ internal sealed partial class Ticker : PanelWindow
 
     void Tick()
     {
+        CheckIfDue();
         if (security == null) return;
         if (Now >= next && !busy) Refresh();
         if (page == Page.Watch && status != Status(quote, failed, Now)) Draw();

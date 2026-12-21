@@ -490,6 +490,7 @@ final class FloatingPanel:NSPanel {
     private let appearance=Appearance()
     private lazy var model=Feed()
     private let tools=Utilities()
+    private var unreadAlert=false
     private var preferences:FloatingPanel?
     private var compactOrigin:NSPoint?
 
@@ -524,6 +525,18 @@ final class FloatingPanel:NSPanel {
     }
     @objc private func configure(){openPreferences(0)}
     @objc private func editAlert(){openPreferences(1)}
+    @objc private func showUpdate(){
+        openPreferences(2)
+        if tools.updates.available == nil {tools.updates.check()}
+    }
+    private func updateBadge(){
+        let update = tools.updates.available != nil
+        let marked = unreadAlert || update
+        statusItem.button?.title=marked ? " •":""
+        statusItem.button?.imagePosition=marked ? .imageLeading:.imageOnly
+        let labels = [unreadAlert ? "到价提醒":nil, update ? "新版本":nil].compactMap{$0}
+        statusItem.button?.toolTip=marked ? "一眼 · 有"+labels.joined(separator:"和")+"，右键查看":"一眼 · 单击显示或隐藏，右键打开菜单"
+    }
     @objc private func general(){openPreferences(2)}
     private func openPreferences(_ page:Int){
         tools.page=page
@@ -611,6 +624,7 @@ final class FloatingPanel:NSPanel {
             menu.addItem(.separator())
             if !navigation.editing && !navigation.searching {
                 add("通用设置与备份…",#selector(general))
+                add(tools.updates.available.map { "● 新版本 "+$0.version+"…" } ?? "检查更新…",#selector(showUpdate))
             }
             if !model.onboarding && !navigation.editing && !navigation.searching {
                 if !model.security.isUS {add("到价提醒…",#selector(editAlert))}
@@ -690,15 +704,20 @@ final class FloatingPanel:NSPanel {
         panel.center()
         installMenuBarIcon()
         tools.onBadge={ [weak self] unread in
-            self?.statusItem.button?.title=unread ? " •":""
-            self?.statusItem.button?.imagePosition=unread ? .imageLeading:.imageOnly
-            self?.statusItem.button?.toolTip=unread ? "一眼 · 有到价提醒，右键查看":"一眼 · 单击显示或隐藏，右键打开菜单"
+            self?.unreadAlert=unread
+            self?.updateBadge()
         }
+        tools.updates.changed={ [weak self] in self?.updateBadge() }
+        tools.updates.canRestart={ [weak self] in
+            guard let self else {return false}
+            return !self.navigation.editing && !self.navigation.searching
+        }
+        tools.updates.start()
         tools.start { [weak self] in self?.togglePanel() }
         NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(didWake),name:NSWorkspace.didWakeNotification,object:nil)
         showPanel()
     }
-    @objc private func didWake(){model.wake()}
+    @objc private func didWake(){model.wake();tools.updates.checkIfDue()}
     func applicationWillTerminate(_ notification:Notification){
         tools.shortcut.disable()
         NSWorkspace.shared.notificationCenter.removeObserver(self)

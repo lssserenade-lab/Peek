@@ -7,7 +7,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <AssemblyName>Peek</AssemblyName>
-    <Version>1.1.0</Version>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../ReleaseTools/version.txt').Trim())</Version>
     <Product>一眼 · Peek</Product>
     <ApplicationIcon>Peek.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

@@ -4,19 +4,27 @@
   <p><strong>A floating ticker for US stocks, Chinese A-shares and ETFs on macOS and Windows.</strong></p>
   <p>一眼看清 A 股、美股和 ETF 的行情与持仓盈亏。</p>
   <p>macOS 14+ · Windows 10 / 11 x64 · Free / 免费</p>
-  <p><a href="https://github.com/lssserenade-lab/Peek/releases/tag/v1.1.0">macOS 下载 · DMG</a> · <a href="https://github.com/lssserenade-lab/Peek/releases/tag/v1.1.0">Windows x64 下载 · ZIP</a> · <a href="#english">English</a> · <a href="#zh">简体中文</a></p>
+  <p><a href="https://github.com/lssserenade-lab/Peek/releases/tag/v1.2.0">macOS 下载 · DMG</a> · <a href="https://github.com/lssserenade-lab/Peek/releases/tag/v1.2.0">Windows x64 下载 · ZIP</a> · <a href="#english">English</a> · <a href="#zh">简体中文</a></p>
 </div>
 
 | 平台 · Platform | 下载 · Download | 使用说明 · Guide |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon / Intel | [Peek 1.1.0 · DMG](https://github.com/lssserenade-lab/Peek/releases/download/v1.1.0/Peek-1.1.0-macOS.dmg) | [macOS 使用说明](https://github.com/lssserenade-lab/Peek/blob/v1.1.0/ReleaseTools/安装与使用.txt) |
-| Windows 10 / 11 · x64 | [Peek 1.1.0 · ZIP](https://github.com/lssserenade-lab/Peek/releases/download/v1.1.0/Peek-1.1.0-Windows-x64.zip) | [Windows 使用说明](Windows/README.md) |
+| macOS 14+ · Apple Silicon / Intel | [Peek 1.2.0 · DMG](https://github.com/lssserenade-lab/Peek/releases/download/v1.2.0/Peek-1.2.0-macOS.dmg) | [macOS 使用说明](https://github.com/lssserenade-lab/Peek/blob/v1.2.0/ReleaseTools/安装与使用.txt) |
+| Windows 10 / 11 · x64 | [Peek 1.2.0 · ZIP](https://github.com/lssserenade-lab/Peek/releases/download/v1.2.0/Peek-1.2.0-Windows-x64.zip) | [Windows 使用说明](Windows/README.md) |
 
-### [1.1.0 · 美股行情和美元持仓](https://github.com/lssserenade-lab/Peek/releases/tag/v1.1.0)
+### [1.2.0 · 更新提醒与一键升级](https://github.com/lssserenade-lab/Peek/releases/tag/v1.2.0)
+
+**正在使用 1.0.0 或 1.1.0？** 请先备份持仓、退出旧版，再手动安装一次 1.2.0。原有持仓和设置会保留。
+
+之后，一眼默认每天向 GitHub 检查一次正式版。右键菜单栏或系统托盘图标即可查看新版说明。点击「立即更新并重启」后，一眼会下载、验证并安装更新。在「通用」里可以关闭自动检查、手动检查或忽略某个版本。
+
+**Upgrading from 1.0.0 or 1.1.0?** Back up your holdings, quit Peek and install 1.2.0 manually. Your settings and positions carry over. Peek checks GitHub daily for future releases. In **通用** (General), you can check manually, disable automatic checks or skip a release. Choose **立即更新并重启** to download, verify and install the update.
+
+### 美股行情和美元持仓 · US quotes and positions
 
 输入 `AAPL`、`BRK.B` 或 `QQQ` 即可查看美股行情和美东报价时间。在「浮窗外观 → 完整」中开启涨跌显示，现价右侧就会显示股票的涨跌幅和涨跌额，成本移到现价下方。这个选项默认关闭。
 
-Peek now supports US stock and ETF quotes, USD positions and an optional price change display. Choose **浮窗外观 → 完整** to see the stock’s percentage and amount change separately from your personal return.
+Peek supports US stock and ETF quotes, USD positions and an optional price change display. Choose **浮窗外观 → 完整** to see the stock’s percentage and amount change separately from your personal return.
 
 <img src="docs/market-change.png" width="720" alt="模拟数据，左侧关闭涨跌显示，右侧开启">
 
@@ -28,15 +36,15 @@ macOS screenshots with demo data · 截图来自 macOS 版，使用演示数据�
 <a id="english"></a>
 ## English
 
-For Windows 10 / 11 x64, [download the portable ZIP](https://github.com/lssserenade-lab/Peek/releases/tag/v1.1.0), extract it and run `Peek.exe`. See the [Windows guide](Windows/README.md). The Windows version uses the system tray and Ctrl + Alt + G. The instructions below cover macOS.
+For Windows 10 / 11 x64, [download the portable ZIP](https://github.com/lssserenade-lab/Peek/releases/tag/v1.2.0), extract it and run `Peek.exe`. See the [Windows guide](Windows/README.md). The Windows version uses the system tray and Ctrl + Alt + G. The instructions below cover macOS.
 
 Keep one price in view while you work. Peek lives in the menu bar and shows the selected security in a floating window. Choose a full quote, a single line with your return, or just the price.
 
-**The interface is in Simplified Chinese.** The [English user guide](https://github.com/lssserenade-lab/Peek/blob/v1.1.0/ReleaseTools/Quick-Start.txt) maps the controls to their Chinese labels.
+**The interface is in Simplified Chinese.** The [English user guide](https://github.com/lssserenade-lab/Peek/blob/v1.2.0/ReleaseTools/Quick-Start.txt) maps the controls to their Chinese labels.
 
 ### Get started
 
-1. Download `Peek-1.1.0-macOS.dmg` from [Releases](https://github.com/lssserenade-lab/Peek/releases/tag/v1.1.0). Compare the output of `shasum -a 256 Peek-1.1.0-macOS.dmg` with `SHA256.txt`. This build is not notarized by Apple. Read [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS flags the download. Stop if it reports damage or malware.
+1. Download `Peek-1.2.0-macOS.dmg` from [Releases](https://github.com/lssserenade-lab/Peek/releases/tag/v1.2.0). Compare the output of `shasum -a 256 Peek-1.2.0-macOS.dmg` with `SHA256.txt`. This build is not notarized by Apple. Read [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS flags the download. Stop if it reports damage or malware.
 2. Open the disk image, drag **一眼.app** to Applications, eject the image and launch the app. Enter a US ticker or a six-digit Chinese code, check the name and click **开始盯盘**. Peek supports US stocks and ETFs, Shanghai and Shenzhen A-shares, selected ETFs and Beijing stocks with codes starting in 920.
 3. Press **Control + Option + Command + G** to toggle the window. Right-click it for settings or click the half-filled circle to adjust the layout. Click the security name to switch symbols.
 
@@ -54,6 +62,8 @@ No brokerage account, API key or server setup is required. Quote providers recei
 
 ### Build from source
 
+The source tree includes in-app updates from 1.2.0 onward. See the [release packaging guide](ReleaseTools/Updates.md).
+
 On a Mac with a Swift compiler and the macOS SDK, run the following from the repository root. The universal binary supports arm64 and x86_64.
 
 ```bash
@@ -70,15 +80,15 @@ bash ReleaseTools/verify.sh
 <a id="zh"></a>
 ## 简体中文
 
-**Windows 10 / 11 x64**　解压 [Windows 便携包](https://github.com/lssserenade-lab/Peek/releases/tag/v1.1.0) 后双击 `Peek.exe`，按 `Ctrl + Alt + G` 显示或隐藏。可从 Mac 版「通用」导出持仓 JSON，再到 Windows 托盘菜单的「通用设置与备份」中导入。[Windows 使用与构建说明](Windows/README.md)
+**Windows 10 / 11 x64**　解压 [Windows 便携包](https://github.com/lssserenade-lab/Peek/releases/tag/v1.2.0) 后双击 `Peek.exe`，按 `Ctrl + Alt + G` 显示或隐藏。可从 Mac 版「通用」导出持仓 JSON，再到 Windows 托盘菜单的「通用设置与备份」中导入。[Windows 使用与构建说明](Windows/README.md)
 
 以下说明适用于 macOS。
 
-只想看价格时，可以开启低调模式，把浮窗缩到一行数字。[查看完整使用说明](https://github.com/lssserenade-lab/Peek/blob/v1.1.0/ReleaseTools/安装与使用.txt)
+只想看价格时，可以开启低调模式，把浮窗缩到一行数字。[查看完整使用说明](https://github.com/lssserenade-lab/Peek/blob/v1.2.0/ReleaseTools/安装与使用.txt)
 
 ### 安装和第一次使用
 
-1. 在 [macOS 1.1.0 发布页](https://github.com/lssserenade-lab/Peek/releases/tag/v1.1.0) 的 **Assets** 中下载 `.dmg`，打开后将「一眼」拖进「应用程序」，推出安装盘。
+1. 在 [macOS 1.2.0 发布页](https://github.com/lssserenade-lab/Peek/releases/tag/v1.2.0) 的 **Assets** 中下载 `.dmg`，打开后将「一眼」拖进「应用程序」，推出安装盘。
 2. 从「应用程序」启动，输入美股代码或六位境内证券代码，核对名称后选择「开始盯盘」。支持美股及 ETF、沪深 A 股、部分场内 ETF 和 920 开头的北交所股票。
 3. 单击菜单栏图标或按 **⌃⌥⌘G** 显示或隐藏浮窗。右键打开设置，按 **⌘Q** 退出。
 
@@ -103,13 +113,15 @@ Mac 直接请求行情，无需证券账户、API Key 或自建服务器。美�
 
 ### 从源码构建
 
+如需生成更新清单，请参阅[更新包发布说明](ReleaseTools/Updates.md)。
+
 在安装了 Swift 编译器和 macOS SDK 的 Mac 上，从仓库根目录依次运行以下命令。
 
 ```bash
 bash build.sh
 ```
 
-构建产物为根目录下的 `一眼.app`，包含 arm64 和 x86_64 两种架构。如需在 `发布/1.1.0/` 生成和验证本地安装包，再运行以下命令。
+构建产物为根目录下的 `一眼.app`，包含 arm64 和 x86_64 两种架构。如需在 `发布/<版本号>/` 生成和验证本地安装包，再运行以下命令。
 
 ```bash
 bash ReleaseTools/package.sh

@@ -4,7 +4,9 @@
 
 ## 使用
 
-从 [1.1.0 发布页](https://github.com/lssserenade-lab/Peek/releases/tag/v1.1.0) 下载 `Peek-1.1.0-Windows-x64.zip`，解压到固定目录，双击 `Peek.exe`。输入 `AAPL`、`QQQ` 或六位境内证券代码，核对名称后点击「开始盯盘」。
+从 [1.2.0 发布页](https://github.com/lssserenade-lab/Peek/releases/tag/v1.2.0) 下载 `Peek-1.2.0-Windows-x64.zip`，解压到当前用户可写的固定目录，双击 `Peek.exe`。输入 `AAPL`、`QQQ` 或六位境内证券代码，核对名称后点击「开始盯盘」。
+
+从 1.0.0 或 1.1.0 升级时，请先备份持仓并退出旧版，手动安装 1.2.0。请保留 `Peek.exe` 文件名。之后可右键托盘图标查看新版，或在「通用」中检查更新。
 
 美股按美东时间显示交易时段，支持以美元记录持仓和费用。进入「浮窗外观 → 完整」可开启股票涨跌幅和涨跌额。到价提醒仅适用于境内证券。[查看安装与使用说明](安装与使用.txt)
 
@@ -21,10 +23,12 @@
 
 ## 从源码构建
 
+生成更新清单的方法见[更新包发布说明](../ReleaseTools/Updates.md)。
+
 在仓库根目录使用 .NET 10 SDK。首次构建需要连接 NuGet。可在 Windows 或 macOS 运行以下命令，界面只能在 Windows 运行。
 
 ```sh
 dotnet publish Windows/Peek/Peek.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o .build/peek-win-x64
 ```
 
-生成的程序位于 `.build/peek-win-x64/Peek.exe`。另可使用 Python 3 在项目根目录执行 `python3 Windows/package.py`，验证可执行文件架构和内嵌组件，将程序、说明和运行时许可文件打包至 `发布/1.1.0/`，并生成 SHA-256。Windows 上也可用 `py -3 Windows/package.py`。
+生成的程序位于 `.build/peek-win-x64/Peek.exe`。另可使用 Python 3 在项目根目录执行 `python3 Windows/package.py`，验证可执行文件架构和内嵌组件，将程序、说明和运行时许可文件打包至 `发布/<版本号>/`，并生成 SHA-256。Windows 上也可用 `py -3 Windows/package.py`。

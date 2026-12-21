@@ -21,6 +21,10 @@ public record Preferences
     public Dictionary<string, Settings> Holdings { get; init; } = [];
     public Dictionary<string, Rule> Alerts { get; init; } = [];
     public string Latest { get; init; } = "";
+    public bool AutoCheckUpdates { get; init; } = true;
+    public DateTimeOffset LastUpdateCheck { get; init; }
+    public string? SkippedVersion { get; init; }
+    public byte[]? AvailableUpdate { get; init; }
     public bool Unread { get; init; }
     public bool Shortcut { get; init; } = true;
     public bool ShowProfit { get; init; } = true;

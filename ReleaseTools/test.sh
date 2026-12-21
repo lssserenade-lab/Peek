@@ -6,5 +6,5 @@ swiftc -module-cache-path .build/modules Market.swift Quotes.swift USMarket.swif
 .build/Checks
 swiftc -module-cache-path .build/modules Appearance.swift AppearanceChecks.swift -o .build/AppearanceChecks
 .build/AppearanceChecks
-swiftc -module-cache-path .build/modules -D RELEASE_CHECKS Market.swift Quotes.swift USMarket.swift Appearance.swift Switcher.swift Holdings.swift ReleaseFeatures.swift Preferences.swift App.swift ReleaseTools/Checks.swift -o .build/ReleaseChecks
+swiftc -module-cache-path .build/modules -D RELEASE_CHECKS Market.swift Quotes.swift USMarket.swift Appearance.swift Switcher.swift Holdings.swift ReleaseFeatures.swift Updates.swift Preferences.swift App.swift ReleaseTools/UpdateChecks.swift ReleaseTools/Checks.swift -o .build/ReleaseChecks
 .build/ReleaseChecks
